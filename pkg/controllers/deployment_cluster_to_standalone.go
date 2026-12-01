@@ -5,6 +5,7 @@ import (
 
 	pkgerr "github.com/pkg/errors"
 	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -36,6 +37,9 @@ func (r *MilvusReconciler) CleanupDeploymentClusterToStandalone(ctx context.Cont
 	allExpectedReady := true
 
 	for _, d := range deploymentList.Items {
+		if !metav1.IsControlledBy(&d, &mc) {
+			continue
+		}
 		label := d.Labels[AppLabelComponent]
 		if containsComponent(expectedComponents, label) {
 			foundComponents[label] = true

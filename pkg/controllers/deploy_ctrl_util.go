@@ -124,7 +124,8 @@ func (c *DeployControllerBizUtilImpl) GetDeploys(ctx context.Context, mc v1beta1
 	}
 	var items = []*appsv1.Deployment{}
 	for i := range deploys.Items {
-		if c.component.MatchesDeploymentGroup(deploys.Items[i].Labels) &&
+		if metav1.IsControlledBy(&deploys.Items[i], &mc) &&
+			c.component.MatchesDeploymentGroup(deploys.Items[i].Labels) &&
 			v1beta1.Labels().GetLabelGroupID(c.component.Name, &deploys.Items[i]) != "" {
 			items = append(items, &deploys.Items[i])
 		}

@@ -19,13 +19,47 @@
 # (e.g. local-SSD) rejects the change, which is logged and left to the operator.
 # StatefulSet volumeClaimTemplates are immutable after creation, so a replica
 # added later uses the size the StatefulSet was originally created with.
+#
+# Workload migration: setting statefulSet.enabled on an existing Deployment
+# validates the replacement and waits for old Deployment Pods to terminate.
+# This works with no templates (diskless) or with per-replica PVCs as shown below.
+#
+# PVC attach/detach: adding or removing template names uses sequential replacement.
+# After API dry-run validation, the operator orphans the StatefulSet, preserves
+# its Pods, and creates a same-name OnDelete controller to adopt them. It replaces
+# Pods in ascending ordinal order, requiring continuous Ready for 15 seconds by
+# default before advancing. The CR annotation below can override that interval.
+# Components and groups migrate serially. Removed templates' PVCs are reclaimed
+# after replacement Pods recover; retained templates reuse their PVCs. Mounts and
+# volumeDevices referencing removed templates are omitted automatically. Each
+# mount change still requires Pod replacement and can interrupt queries. There is
+# no local-data migration; PVC deletion follows the PV reclaim policy. See
+# docs/statefulset-storage-lifecycle.md for examples and operational limits.
+# Feature-specific paths and activation: docs/statefulset-storage-paths.md.
+# Mounting a PVC alone does not enable mmap, DISKANN or tiered eviction.
 apiVersion: milvus.io/v1beta1
 kind: Milvus
 metadata:
   name: my-release
+  # Optional: continuous Ready interval for sequential disk attach/detach.
+  # Omitting this annotation uses 15 seconds. It does not change termination grace.
+  # annotations:
+  #   milvus.io/statefulset-storage-ready-seconds: "15"
+  # QueryNode attach/detach, Deployment/STS conversion and retired STS/group cleanup
+  # all default to 60 seconds for termination; no annotation is required.
+  # Optional override under annotations (set before starting the operation):
+  #   milvus.io/querynode-rebuild-grace-period-seconds: "120"
+  # Each selected old QueryNode has bounded termination, including single-node
+  # migration. Queries may be unavailable while its replacement recovers.
+  # Removing the override restores 60 seconds for all these operations.
+  # See docs/statefulset-storage-lifecycle.md for details.
 spec:
   mode: cluster
   dependencies: {}
+  config:
+    # All data-volume mounts below must cover this actual Milvus data path.
+    localStorage:
+      path: /var/lib/milvus/data
   components:
     queryNode:
       replicas: 3
@@ -57,6 +91,10 @@ metadata:
 spec:
   mode: cluster
   dependencies: {}
+  config:
+    # All data-volume mounts below must cover this actual Milvus data path.
+    localStorage:
+      path: /var/lib/milvus/data
   components:
     queryNode:
       volumeMounts:
@@ -94,12 +132,16 @@ metadata:
 spec:
   mode: cluster
   dependencies: {}
+  config:
+    # All data-volume mounts below must cover this actual Milvus data path.
+    localStorage:
+      path: /var/lib/milvus/data
   components:
     dataNode:
       replicas: 2
       volumeMounts:
         - name: dn-local-data
-          mountPath: /var/lib/milvus/dndata
+          mountPath: /var/lib/milvus/data
       statefulSet:
         enabled: true
         volumeClaimTemplates:
@@ -115,7 +157,7 @@ spec:
       replicas: 2
       volumeMounts:
         - name: in-local-data
-          mountPath: /var/lib/milvus/indata
+          mountPath: /var/lib/milvus/data
       statefulSet:
         enabled: true
         volumeClaimTemplates:
@@ -127,4 +169,3 @@ spec:
               resources:
                 requests:
                   storage: 50Gi
-

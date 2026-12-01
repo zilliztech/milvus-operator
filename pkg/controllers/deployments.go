@@ -202,6 +202,10 @@ func (r *MilvusReconciler) DeleteDeploymentsIfExists(ctx context.Context, mc v1b
 		return pkgerr.Wrapf(err, "get deployment %s/%s failed", namespacedName.Namespace, namespacedName.Name)
 	}
 
+	if !metav1.IsControlledBy(deployment, &mc) {
+		return nil
+	}
+
 	logger.Info("Deleting deployment",
 		"component", component.Name,
 		"deployment name", deployment.Name,
@@ -332,6 +336,9 @@ func (r *MilvusReconciler) RemoveOldStandlone(ctx context.Context, mc v1beta1.Mi
 	}
 	if len(deployments.Items) > 0 {
 		for _, deploy := range deployments.Items {
+			if !metav1.IsControlledBy(&deploy, &mc) {
+				continue
+			}
 			if err := r.Delete(ctx, &deploy); err != nil {
 				return err
 			}
@@ -368,6 +375,10 @@ func (r *MilvusReconciler) scaleDownIdleStandalone(ctx context.Context, mc v1bet
 }
 
 func (r *MilvusReconciler) ReconcileDeployments(ctx context.Context, mc v1beta1.Milvus) error {
+	storageLock, err := sequentialStorageLock(mc)
+	if err != nil {
+		return err
+	}
 	storageEndpointEnv, err := r.getMinioPortEnvIfServiceExists(ctx, mc)
 	if err != nil {
 		return err
@@ -394,6 +405,9 @@ func (r *MilvusReconciler) ReconcileDeployments(ctx context.Context, mc v1beta1.
 
 	var errs = []error{}
 	for _, component := range GetComponentWorkloadsBySpec(mc.Spec) {
+		if storageLock != nil && componentUsesStatefulSet(mc, component) && component.GetDeploymentName(mc.Name) != storageLock.Workload {
+			continue
+		}
 		if IsIdleClusterStandalone(mc.Spec, component) {
 			if err := r.scaleDownIdleStandalone(ctx, mc); err != nil {
 				errs = append(errs, err)
@@ -409,6 +423,11 @@ func (r *MilvusReconciler) ReconcileDeployments(ctx context.Context, mc v1beta1.
 			err = r.ReconcileComponentDeployment(ctx, mc, component)
 		}
 		if err != nil {
+			// A successful lock/journal write may not yet be visible in the cache.
+			// Stop this pass before another group can start a storage replacement.
+			if componentUsesStatefulSet(mc, component) {
+				return err
+			}
 			errs = append(errs, err)
 		}
 	}

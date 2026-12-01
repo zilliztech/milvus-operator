@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"testing"
 
@@ -162,6 +163,89 @@ func TestLocalHelmReconciler_Reconcile(t *testing.T) {
 		err := rec.Reconcile(ctx, request, mc)
 		assert.NoError(t, err)
 	})
+}
+
+func TestLocalHelmReconciler_PulsarInitialization(t *testing.T) {
+	for _, chart := range []string{values.Pulsar, values.PulsarV3} {
+		for _, tt := range []struct {
+			name           string
+			install        bool
+			initialized    *bool
+			legacy         bool
+			status         release.Status
+			ready          corev1.ConditionStatus
+			valuesChanged  bool
+			wantUpdate     bool
+			wantInitialize bool
+		}{
+			{name: "new install persists initialization", install: true, wantInitialize: true},
+			{name: "failed install retry retains jobs", initialized: ptr.To(true), status: release.StatusFailed, wantUpdate: true, wantInitialize: true},
+			{name: "early values update retains jobs", initialized: ptr.To(true), status: release.StatusDeployed, valuesChanged: true, wantUpdate: true, wantInitialize: true},
+			{name: "unknown readiness retains jobs", initialized: ptr.To(true), status: release.StatusFailed, ready: corev1.ConditionUnknown, wantUpdate: true, wantInitialize: true},
+			{name: "waiting does not update release", initialized: ptr.To(true), status: release.StatusDeployed},
+			{name: "ready disables initialization durably", initialized: ptr.To(true), status: release.StatusDeployed, ready: corev1.ConditionTrue, wantUpdate: true},
+			{name: "completed initialization does not update again", initialized: ptr.To(false), status: release.StatusDeployed, ready: corev1.ConditionTrue},
+			{name: "later outage does not reinitialize", initialized: ptr.To(false), status: release.StatusFailed, ready: corev1.ConditionFalse, wantUpdate: true},
+			{name: "legacy release stays unchanged", status: release.StatusDeployed, ready: corev1.ConditionTrue},
+			{name: "legacy initialize true stays unchanged", legacy: true, initialized: ptr.To(true), status: release.StatusDeployed, ready: corev1.ConditionTrue},
+			{name: "legacy initialize true outage does not reinitialize", legacy: true, initialized: ptr.To(true), status: release.StatusFailed, wantUpdate: true},
+			{name: "legacy failed upgrade does not reinitialize", status: release.StatusFailed, wantUpdate: true},
+			{name: "legacy values update does not reinitialize", status: release.StatusDeployed, valuesChanged: true, wantUpdate: true},
+		} {
+			t.Run(chart+"/"+tt.name, func(t *testing.T) {
+				mockCtrl := gomock.NewController(t)
+				mockHelm := helm.NewMockClient(mockCtrl)
+				helm.SetDefaultClient(mockHelm)
+				t.Cleanup(func() { helm.SetDefaultClient(&helm.LocalClient{}) })
+				mockManager := NewMockManager(mockCtrl)
+				mockManager.EXPECT().GetConfig().Return(&rest.Config{}).AnyTimes()
+				// A fresh reconciler must recover initialization from the release,
+				// including after an operator restart during a failed install.
+				rec := MustNewLocalHelmReconciler(cli.New(), ctrl.Log.WithName("test"), mockManager)
+				request := helm.ChartRequest{
+					ReleaseName: "milvus-pulsar",
+					Namespace:   "test",
+					Chart:       helm.GetChartPathByName(chart),
+					Values:      map[string]interface{}{},
+				}
+				mc := v1beta1.Milvus{}
+				if tt.ready != "" {
+					mc.Status.Conditions = []v1beta1.MilvusCondition{{Type: v1beta1.MsgStreamReady, Status: tt.ready}}
+				}
+				checkRequest := func(_ *action.Configuration, got helm.ChartRequest) error {
+					assert.Equal(t, tt.wantInitialize, got.Values["initialize"], "initialization jobs must survive until Pulsar is ready")
+					assert.Equal(t, tt.wantInitialize, got.Values[pulsarInitializingValue], "persist initialization state across restarts")
+					if tt.valuesChanged {
+						assert.Equal(t, "new-value", got.Values["test-value"])
+					}
+					return nil
+				}
+				mockHelm.EXPECT().ReleaseExist(gomock.Any(), request.ReleaseName).Return(!tt.install, nil)
+				storedValues := map[string]interface{}{}
+				if tt.initialized != nil {
+					storedValues["initialize"] = *tt.initialized
+					if !tt.legacy {
+						storedValues[pulsarInitializingValue] = *tt.initialized
+					}
+				}
+				originalValues := maps.Clone(storedValues)
+				if tt.install {
+					mockHelm.EXPECT().Install(gomock.Any(), gomock.Any()).DoAndReturn(checkRequest)
+				} else {
+					mockHelm.EXPECT().GetValues(gomock.Any(), request.ReleaseName).Return(storedValues, nil)
+					mockHelm.EXPECT().GetStatus(gomock.Any(), request.ReleaseName).Return(tt.status, nil)
+					if tt.valuesChanged {
+						request.Values["test-value"] = "new-value"
+					}
+					if tt.wantUpdate {
+						mockHelm.EXPECT().Update(gomock.Any(), gomock.Any()).DoAndReturn(checkRequest)
+					}
+				}
+				assert.NoError(t, rec.Reconcile(context.Background(), request, mc))
+				assert.Equal(t, originalValues, storedValues, "comparison must not change stored initialization state")
+			})
+		}
+	}
 }
 
 func TestLocalHelmReconciler_reconcilePVCs(t *testing.T) {

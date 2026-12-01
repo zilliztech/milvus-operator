@@ -41,7 +41,7 @@ func (c *K8sUtilImpl) GetOldDeploy(ctx context.Context, mc v1beta1.Milvus, compo
 	}
 	var deploys = []appsv1.Deployment{}
 	for _, deploy := range deployList.Items {
-		if component.MatchesDeploymentGroup(deploy.Labels) &&
+		if metav1.IsControlledBy(&deploy, &mc) && component.MatchesDeploymentGroup(deploy.Labels) &&
 			v1beta1.Labels().GetLabelGroupID(component.Name, &deploy) == "" {
 			deploys = append(deploys, deploy)
 		}

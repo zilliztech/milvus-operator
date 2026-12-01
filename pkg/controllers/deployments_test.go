@@ -68,6 +68,7 @@ func TestClusterReconciler_ReconcileDeployments_CreateIfNotFound(t *testing.T) {
 		expectComponentStatefulSetNotFound(mockClient)
 		oldDeploy := appsv1.Deployment{}
 		oldDeploy.Name = "mc-standalone"
+		oldDeploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mcDefault, v1beta1.GroupVersion.WithKind("Milvus"))}
 		mockClient.EXPECT().List(gomock.Any(), gomock.AssignableToTypeOf(&appsv1.DeploymentList{}), gomock.Any()).
 			DoAndReturn(func(_, raw, _ interface{}) error {
 				list := raw.(*appsv1.DeploymentList)
@@ -151,6 +152,7 @@ func TestClusterReconciler_ReconcileDeployments_CreateIfNotFound(t *testing.T) {
 				assert.Equal(t, "mc-milvus-querynode", obj.(*appsv1.StatefulSet).Name)
 				return nil
 			})
+		expectNoOrphanedStatefulSetResources(mockClient)
 		// stale-STS cleanup lists StatefulSets (once per STS-capable component).
 		mockClient.EXPECT().
 			List(gomock.Any(), gomock.AssignableToTypeOf(&appsv1.StatefulSetList{}), gomock.Any(), gomock.Any()).
@@ -228,6 +230,7 @@ func TestClusterReconciler_ReconcileDeployments_DeleteIfExists(t *testing.T) {
 			DoAndReturn(func(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...any) error {
 				deploy := obj.(*appsv1.Deployment)
 				deploy.Name = "mc-milvus-indexnode"
+				deploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
 				return nil
 			})
 		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any()).Return(nil)
@@ -241,6 +244,7 @@ func TestClusterReconciler_ReconcileDeployments_DeleteIfExists(t *testing.T) {
 			DoAndReturn(func(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...any) error {
 				deploy := obj.(*appsv1.Deployment)
 				deploy.Name = "mc-milvus-indexnode"
+				deploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
 				return nil
 			})
 		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any()).Return(errors.New("delete error"))
@@ -298,24 +302,28 @@ func TestClusterReconciler_ReconcileDeployments_CleanupCoordinatorsIfNeeded(t *t
 			DoAndReturn(func(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...any) error {
 				deploy := obj.(*appsv1.Deployment)
 				deploy.Name = "mc-milvus-rootcoord"
+				deploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(milvus, v1beta1.GroupVersion.WithKind("Milvus"))}
 				return nil
 			})
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&appsv1.Deployment{})).
 			DoAndReturn(func(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...any) error {
 				deploy := obj.(*appsv1.Deployment)
 				deploy.Name = "mc-milvus-indexcoord"
+				deploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(milvus, v1beta1.GroupVersion.WithKind("Milvus"))}
 				return nil
 			})
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&appsv1.Deployment{})).
 			DoAndReturn(func(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...any) error {
 				deploy := obj.(*appsv1.Deployment)
 				deploy.Name = "mc-milvus-datacoord"
+				deploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(milvus, v1beta1.GroupVersion.WithKind("Milvus"))}
 				return nil
 			})
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&appsv1.Deployment{})).
 			DoAndReturn(func(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...any) error {
 				deploy := obj.(*appsv1.Deployment)
 				deploy.Name = "mc-milvus-querycoord"
+				deploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(milvus, v1beta1.GroupVersion.WithKind("Milvus"))}
 				return nil
 			})
 
@@ -433,6 +441,7 @@ func expectComponentStatefulSetNotFound(mockClient *MockK8sClient) {
 	mockClient.EXPECT().
 		List(gomock.Any(), gomock.AssignableToTypeOf(&appsv1.StatefulSetList{}), gomock.Any(), gomock.Any()).
 		Return(nil).AnyTimes()
+	expectNoOrphanedStatefulSetResources(mockClient)
 }
 
 func TestGetStorageSecretRefEnv(t *testing.T) {
@@ -745,4 +754,10 @@ func Test_removeVolumeMountsByPath(t *testing.T) {
 			assert.Equal(t, tt.expectedMounts, vms)
 		})
 	}
+}
+
+// No legacy PVCs or headless Services remain to recover after an STS deletion.
+func expectNoOrphanedStatefulSetResources(mockClient *MockK8sClient) {
+	mockClient.EXPECT().List(gomock.Any(), gomock.AssignableToTypeOf(&corev1.PersistentVolumeClaimList{}), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	mockClient.EXPECT().List(gomock.Any(), gomock.AssignableToTypeOf(&corev1.ServiceList{}), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 }

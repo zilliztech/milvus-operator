@@ -1,0 +1,1979 @@
+[
+  {
+    "name": "2.5.27-standalone",
+    "milvus": {
+      "metadata": {
+        "name": "legacy",
+        "namespace": "legacy",
+        "uid": "legacy-uid",
+        "creationTimestamp": null,
+        "labels": {
+          "milvus.io/operator-version": "unknown"
+        },
+        "annotations": {
+          "milvus.io/dependency-values-merged": "true",
+          "milvus.io/pod-service-label-added": "true"
+        }
+      },
+      "spec": {
+        "mode": "standalone",
+        "components": {
+          "paused": false,
+          "podAnnotations": {
+            "checksum/kafka-passwords": "user-password-checksum",
+            "checksum/kafka-ssl": "user-ca-checksum"
+          },
+          "image": "milvus:v2.5.27",
+          "version": "2.5.27",
+          "env": [
+            {
+              "name": "MINIO_PORT",
+              "value": "9000"
+            },
+            {
+              "name": "CUSTOM_SETTING",
+              "value": "keep"
+            }
+          ],
+          "resources": {
+            "limits": {
+              "cpu": "1",
+              "memory": "2Gi"
+            },
+            "requests": {
+              "cpu": "1",
+              "memory": "2Gi"
+            }
+          },
+          "volumeMounts": [
+            {
+              "name": "kafka-ssl",
+              "readOnly": true,
+              "mountPath": "/user/kafka-ssl"
+            },
+            {
+              "name": "kafka-passwords",
+              "readOnly": true,
+              "mountPath": "/user/kafka-passwords"
+            }
+          ],
+          "volumes": [
+            {
+              "name": "kafka-ssl",
+              "secret": {
+                "secretName": "user-kafka-ssl"
+              }
+            },
+            {
+              "name": "kafka-passwords",
+              "secret": {
+                "secretName": "user-kafka-passwords"
+              }
+            }
+          ],
+          "probes": null,
+          "imageUpdateMode": "rollingUpgrade",
+          "enableRollingUpdate": false,
+          "disableMetric": false,
+          "metricInterval": "",
+          "updateConfigMapOnly": true,
+          "rollingMode": 2,
+          "standalone": {
+            "paused": false,
+            "probes": null,
+            "replicas": 1,
+            "initContainers": [
+              {
+                "command": [
+                  "true"
+                ],
+                "image": "busybox:1.36",
+                "name": "user-init"
+              }
+            ]
+          }
+        },
+        "dependencies": {
+          "etcd": {
+            "endpoints": [
+              "legacy-etcd-0.legacy-etcd-headless.legacy:2379"
+            ],
+            "inCluster": {
+              "values": {
+                "replicaCount": 1
+              },
+              "deletionPolicy": "Retain"
+            }
+          },
+          "msgStreamType": "rocksmq",
+          "pulsar": {
+            "endpoint": ""
+          },
+          "kafka": {},
+          "woodpecker": {
+            "persistence": {
+              "persistentVolumeClaim": {
+                "spec": null
+              }
+            }
+          },
+          "rocksmq": {
+            "persistence": {
+              "persistentVolumeClaim": {
+                "spec": null
+              }
+            }
+          },
+          "natsmq": {
+            "persistence": {
+              "persistentVolumeClaim": {
+                "spec": null
+              }
+            }
+          },
+          "storage": {
+            "type": "MinIO",
+            "secretRef": "legacy-minio",
+            "endpoint": "legacy-minio.legacy:9000",
+            "inCluster": {
+              "values": {
+                "mode": "standalone"
+              },
+              "deletionPolicy": "Retain"
+            }
+          },
+          "tei": {},
+          "customMsgStream": null
+        },
+        "config": {},
+        "hookConfig": null
+      },
+      "status": {
+        "status": "",
+        "ingress": {
+          "loadBalancer": {}
+        }
+      }
+    },
+    "workloads": [
+      {
+        "component": "standalone",
+        "deployment": {
+          "metadata": {
+            "name": "legacy-milvus-standalone",
+            "namespace": "legacy",
+            "creationTimestamp": null,
+            "labels": {
+              "app.kubernetes.io/component": "standalone",
+              "app.kubernetes.io/instance": "legacy",
+              "app.kubernetes.io/managed-by": "milvus-operator",
+              "app.kubernetes.io/name": "milvus"
+            },
+            "ownerReferences": [
+              {
+                "apiVersion": "milvus.io/v1beta1",
+                "kind": "Milvus",
+                "name": "legacy",
+                "uid": "legacy-uid",
+                "controller": true,
+                "blockOwnerDeletion": true
+              }
+            ]
+          },
+          "spec": {
+            "replicas": 1,
+            "selector": {
+              "matchLabels": {
+                "app.kubernetes.io/component": "standalone",
+                "app.kubernetes.io/instance": "legacy",
+                "app.kubernetes.io/managed-by": "milvus-operator",
+                "app.kubernetes.io/name": "milvus"
+              }
+            },
+            "template": {
+              "metadata": {
+                "creationTimestamp": null,
+                "labels": {
+                  "app.kubernetes.io/component": "standalone",
+                  "app.kubernetes.io/instance": "legacy",
+                  "app.kubernetes.io/managed-by": "milvus-operator",
+                  "app.kubernetes.io/name": "milvus",
+                  "milvus.io/service": "true"
+                },
+                "annotations": {
+                  "checksum/kafka-passwords": "user-password-checksum",
+                  "checksum/kafka-ssl": "user-ca-checksum",
+                  "milvus.io/using-configmap": "legacy"
+                }
+              },
+              "spec": {
+                "volumes": [
+                  {
+                    "name": "kafka-ssl",
+                    "secret": {
+                      "secretName": "user-kafka-ssl",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "kafka-passwords",
+                    "secret": {
+                      "secretName": "user-kafka-passwords",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "milvus-data",
+                    "emptyDir": {}
+                  },
+                  {
+                    "name": "milvus-config",
+                    "configMap": {
+                      "name": "legacy",
+                      "defaultMode": 511
+                    }
+                  },
+                  {
+                    "name": "tools",
+                    "emptyDir": {}
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "config",
+                    "image": "operator:v1.3.0",
+                    "command": [
+                      "/bin/sh"
+                    ],
+                    "args": [
+                      "/init.sh"
+                    ],
+                    "resources": {},
+                    "volumeMounts": [
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent",
+                    "securityContext": {
+                      "runAsUser": 1000,
+                      "runAsNonRoot": true
+                    }
+                  },
+                  {
+                    "name": "user-init",
+                    "image": "busybox:1.36",
+                    "command": [
+                      "true"
+                    ],
+                    "resources": {},
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "containers": [
+                  {
+                    "name": "standalone",
+                    "image": "milvus:v2.5.27",
+                    "args": [
+                      "/milvus/tools/run.sh",
+                      "milvus",
+                      "run",
+                      "standalone"
+                    ],
+                    "ports": [
+                      {
+                        "name": "milvus",
+                        "containerPort": 19530,
+                        "protocol": "TCP"
+                      },
+                      {
+                        "name": "metrics",
+                        "containerPort": 9091,
+                        "protocol": "TCP"
+                      }
+                    ],
+                    "env": [
+                      {
+                        "name": "MINIO_PORT",
+                        "value": "9000"
+                      },
+                      {
+                        "name": "CUSTOM_SETTING",
+                        "value": "keep"
+                      },
+                      {
+                        "name": "CACHE_SIZE",
+                        "valueFrom": {
+                          "resourceFieldRef": {
+                            "resource": "limits.memory",
+                            "divisor": "1Gi"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY_ID",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      }
+                    ],
+                    "resources": {
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      },
+                      "requests": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      }
+                    },
+                    "volumeMounts": [
+                      {
+                        "name": "kafka-ssl",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-ssl"
+                      },
+                      {
+                        "name": "kafka-passwords",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-passwords"
+                      },
+                      {
+                        "name": "milvus-data",
+                        "mountPath": "/var/lib/milvus"
+                      },
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "livenessProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 10,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 3
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": 9091,
+                        "scheme": "HTTP"
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 2
+                    },
+                    "startupProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 10,
+                      "successThreshold": 1,
+                      "failureThreshold": 18
+                    },
+                    "lifecycle": {
+                      "preStop": {
+                        "exec": {
+                          "command": [
+                            "sleep",
+                            "30"
+                          ]
+                        }
+                      }
+                    },
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "terminationGracePeriodSeconds": 2592000
+              }
+            },
+            "strategy": {
+              "type": "Recreate"
+            },
+            "progressDeadlineSeconds": 2592000
+          },
+          "status": {}
+        }
+      }
+    ]
+  },
+  {
+    "name": "2.5.27-cluster",
+    "milvus": {
+      "metadata": {
+        "name": "legacy",
+        "namespace": "legacy",
+        "uid": "legacy-uid",
+        "creationTimestamp": null,
+        "labels": {
+          "milvus.io/operator-version": "unknown"
+        },
+        "annotations": {
+          "milvus.io/dependency-values-merged": "true",
+          "milvus.io/pod-service-label-added": "true"
+        }
+      },
+      "spec": {
+        "mode": "cluster",
+        "components": {
+          "paused": false,
+          "podAnnotations": {
+            "checksum/kafka-passwords": "user-password-checksum",
+            "checksum/kafka-ssl": "user-ca-checksum"
+          },
+          "image": "milvus:v2.5.27",
+          "version": "2.5.27",
+          "env": [
+            {
+              "name": "MINIO_PORT",
+              "value": "9000"
+            },
+            {
+              "name": "CUSTOM_SETTING",
+              "value": "keep"
+            }
+          ],
+          "resources": {
+            "limits": {
+              "cpu": "1",
+              "memory": "2Gi"
+            },
+            "requests": {
+              "cpu": "1",
+              "memory": "2Gi"
+            }
+          },
+          "volumeMounts": [
+            {
+              "name": "kafka-ssl",
+              "readOnly": true,
+              "mountPath": "/user/kafka-ssl"
+            },
+            {
+              "name": "kafka-passwords",
+              "readOnly": true,
+              "mountPath": "/user/kafka-passwords"
+            }
+          ],
+          "volumes": [
+            {
+              "name": "kafka-ssl",
+              "secret": {
+                "secretName": "user-kafka-ssl"
+              }
+            },
+            {
+              "name": "kafka-passwords",
+              "secret": {
+                "secretName": "user-kafka-passwords"
+              }
+            }
+          ],
+          "probes": null,
+          "imageUpdateMode": "rollingUpgrade",
+          "enableRollingUpdate": true,
+          "disableMetric": false,
+          "metricInterval": "",
+          "updateConfigMapOnly": true,
+          "rollingMode": 2,
+          "streamingMode": false,
+          "proxy": {
+            "paused": false,
+            "probes": null,
+            "replicas": 1
+          },
+          "mixCoord": {
+            "paused": false,
+            "probes": null,
+            "replicas": 1
+          },
+          "indexNode": {
+            "paused": false,
+            "probes": null,
+            "replicas": 1
+          },
+          "dataNode": {
+            "paused": false,
+            "probes": null,
+            "replicas": 1
+          },
+          "queryNode": {
+            "paused": false,
+            "probes": null,
+            "replicas": 1,
+            "initContainers": [
+              {
+                "command": [
+                  "true"
+                ],
+                "image": "busybox:1.36",
+                "name": "user-init"
+              }
+            ]
+          },
+          "standalone": {
+            "paused": false,
+            "probes": null,
+            "replicas": 0
+          }
+        },
+        "dependencies": {
+          "etcd": {
+            "endpoints": [
+              "legacy-etcd-0.legacy-etcd-headless.legacy:2379",
+              "legacy-etcd-1.legacy-etcd-headless.legacy:2379",
+              "legacy-etcd-2.legacy-etcd-headless.legacy:2379"
+            ],
+            "inCluster": {
+              "values": {
+                "replicaCount": 3
+              },
+              "deletionPolicy": "Retain"
+            }
+          },
+          "msgStreamType": "pulsar",
+          "pulsar": {
+            "inCluster": {
+              "values": {},
+              "chartVersion": "pulsar-v3",
+              "deletionPolicy": "Retain"
+            },
+            "endpoint": "legacy-pulsar-proxy.legacy:6650"
+          },
+          "kafka": {},
+          "woodpecker": {
+            "persistence": {
+              "persistentVolumeClaim": {
+                "spec": null
+              }
+            }
+          },
+          "rocksmq": {
+            "persistence": {
+              "persistentVolumeClaim": {
+                "spec": null
+              }
+            }
+          },
+          "natsmq": {
+            "persistence": {
+              "persistentVolumeClaim": {
+                "spec": null
+              }
+            }
+          },
+          "storage": {
+            "type": "MinIO",
+            "secretRef": "legacy-minio",
+            "endpoint": "legacy-minio.legacy:9000",
+            "inCluster": {
+              "values": {},
+              "deletionPolicy": "Retain"
+            }
+          },
+          "tei": {},
+          "customMsgStream": null
+        },
+        "config": {
+          "dataCoord": {
+            "enableActiveStandby": true
+          },
+          "indexCoord": {
+            "enableActiveStandby": true
+          },
+          "queryCoord": {
+            "enableActiveStandby": true
+          },
+          "rootCoord": {
+            "enableActiveStandby": true
+          }
+        },
+        "hookConfig": null
+      },
+      "status": {
+        "status": "",
+        "ingress": {
+          "loadBalancer": {}
+        }
+      }
+    },
+    "workloads": [
+      {
+        "component": "mixcoord",
+        "deployment": {
+          "metadata": {
+            "name": "legacy-milvus-mixcoord",
+            "namespace": "legacy",
+            "creationTimestamp": null,
+            "labels": {
+              "app.kubernetes.io/component": "mixcoord",
+              "app.kubernetes.io/instance": "legacy",
+              "app.kubernetes.io/managed-by": "milvus-operator",
+              "app.kubernetes.io/name": "milvus"
+            },
+            "ownerReferences": [
+              {
+                "apiVersion": "milvus.io/v1beta1",
+                "kind": "Milvus",
+                "name": "legacy",
+                "uid": "legacy-uid",
+                "controller": true,
+                "blockOwnerDeletion": true
+              }
+            ]
+          },
+          "spec": {
+            "replicas": 1,
+            "selector": {
+              "matchLabels": {
+                "app.kubernetes.io/component": "mixcoord",
+                "app.kubernetes.io/instance": "legacy",
+                "app.kubernetes.io/managed-by": "milvus-operator",
+                "app.kubernetes.io/name": "milvus"
+              }
+            },
+            "template": {
+              "metadata": {
+                "creationTimestamp": null,
+                "labels": {
+                  "app.kubernetes.io/component": "mixcoord",
+                  "app.kubernetes.io/instance": "legacy",
+                  "app.kubernetes.io/managed-by": "milvus-operator",
+                  "app.kubernetes.io/name": "milvus"
+                },
+                "annotations": {
+                  "checksum/kafka-passwords": "user-password-checksum",
+                  "checksum/kafka-ssl": "user-ca-checksum",
+                  "milvus.io/using-configmap": "legacy"
+                }
+              },
+              "spec": {
+                "volumes": [
+                  {
+                    "name": "kafka-ssl",
+                    "secret": {
+                      "secretName": "user-kafka-ssl",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "kafka-passwords",
+                    "secret": {
+                      "secretName": "user-kafka-passwords",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "milvus-config",
+                    "configMap": {
+                      "name": "legacy",
+                      "defaultMode": 511
+                    }
+                  },
+                  {
+                    "name": "tools",
+                    "emptyDir": {}
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "config",
+                    "image": "operator:v1.3.0",
+                    "command": [
+                      "/bin/sh"
+                    ],
+                    "args": [
+                      "/init.sh"
+                    ],
+                    "resources": {},
+                    "volumeMounts": [
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent",
+                    "securityContext": {
+                      "runAsUser": 1000,
+                      "runAsNonRoot": true
+                    }
+                  }
+                ],
+                "containers": [
+                  {
+                    "name": "mixcoord",
+                    "image": "milvus:v2.5.27",
+                    "args": [
+                      "/milvus/tools/run.sh",
+                      "milvus",
+                      "run",
+                      "mixture",
+                      "-rootcoord",
+                      "-querycoord",
+                      "-datacoord",
+                      "-indexcoord"
+                    ],
+                    "ports": [
+                      {
+                        "name": "metrics",
+                        "containerPort": 9091,
+                        "protocol": "TCP"
+                      }
+                    ],
+                    "env": [
+                      {
+                        "name": "MINIO_PORT",
+                        "value": "9000"
+                      },
+                      {
+                        "name": "CUSTOM_SETTING",
+                        "value": "keep"
+                      },
+                      {
+                        "name": "CACHE_SIZE",
+                        "valueFrom": {
+                          "resourceFieldRef": {
+                            "resource": "limits.memory",
+                            "divisor": "1Gi"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY_ID",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      }
+                    ],
+                    "resources": {
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      },
+                      "requests": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      }
+                    },
+                    "volumeMounts": [
+                      {
+                        "name": "kafka-ssl",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-ssl"
+                      },
+                      {
+                        "name": "kafka-passwords",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-passwords"
+                      },
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "livenessProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 10,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 3
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": 9091,
+                        "scheme": "HTTP"
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 2
+                    },
+                    "startupProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 10,
+                      "successThreshold": 1,
+                      "failureThreshold": 18
+                    },
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "terminationGracePeriodSeconds": 2592000
+              }
+            },
+            "strategy": {
+              "type": "RollingUpdate",
+              "rollingUpdate": {
+                "maxUnavailable": 0,
+                "maxSurge": 1
+              }
+            },
+            "minReadySeconds": 30,
+            "progressDeadlineSeconds": 2592000
+          },
+          "status": {}
+        }
+      },
+      {
+        "component": "datanode",
+        "deployment": {
+          "metadata": {
+            "name": "legacy-milvus-datanode",
+            "namespace": "legacy",
+            "creationTimestamp": null,
+            "labels": {
+              "app.kubernetes.io/component": "datanode",
+              "app.kubernetes.io/instance": "legacy",
+              "app.kubernetes.io/managed-by": "milvus-operator",
+              "app.kubernetes.io/name": "milvus"
+            },
+            "ownerReferences": [
+              {
+                "apiVersion": "milvus.io/v1beta1",
+                "kind": "Milvus",
+                "name": "legacy",
+                "uid": "legacy-uid",
+                "controller": true,
+                "blockOwnerDeletion": true
+              }
+            ]
+          },
+          "spec": {
+            "replicas": 1,
+            "selector": {
+              "matchLabels": {
+                "app.kubernetes.io/component": "datanode",
+                "app.kubernetes.io/instance": "legacy",
+                "app.kubernetes.io/managed-by": "milvus-operator",
+                "app.kubernetes.io/name": "milvus"
+              }
+            },
+            "template": {
+              "metadata": {
+                "creationTimestamp": null,
+                "labels": {
+                  "app.kubernetes.io/component": "datanode",
+                  "app.kubernetes.io/instance": "legacy",
+                  "app.kubernetes.io/managed-by": "milvus-operator",
+                  "app.kubernetes.io/name": "milvus"
+                },
+                "annotations": {
+                  "checksum/kafka-passwords": "user-password-checksum",
+                  "checksum/kafka-ssl": "user-ca-checksum",
+                  "milvus.io/using-configmap": "legacy"
+                }
+              },
+              "spec": {
+                "volumes": [
+                  {
+                    "name": "kafka-ssl",
+                    "secret": {
+                      "secretName": "user-kafka-ssl",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "kafka-passwords",
+                    "secret": {
+                      "secretName": "user-kafka-passwords",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "milvus-config",
+                    "configMap": {
+                      "name": "legacy",
+                      "defaultMode": 511
+                    }
+                  },
+                  {
+                    "name": "tools",
+                    "emptyDir": {}
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "config",
+                    "image": "operator:v1.3.0",
+                    "command": [
+                      "/bin/sh"
+                    ],
+                    "args": [
+                      "/init.sh"
+                    ],
+                    "resources": {},
+                    "volumeMounts": [
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent",
+                    "securityContext": {
+                      "runAsUser": 1000,
+                      "runAsNonRoot": true
+                    }
+                  }
+                ],
+                "containers": [
+                  {
+                    "name": "datanode",
+                    "image": "milvus:v2.5.27",
+                    "args": [
+                      "/milvus/tools/run.sh",
+                      "milvus",
+                      "run",
+                      "datanode"
+                    ],
+                    "ports": [
+                      {
+                        "name": "metrics",
+                        "containerPort": 9091,
+                        "protocol": "TCP"
+                      }
+                    ],
+                    "env": [
+                      {
+                        "name": "MINIO_PORT",
+                        "value": "9000"
+                      },
+                      {
+                        "name": "CUSTOM_SETTING",
+                        "value": "keep"
+                      },
+                      {
+                        "name": "CACHE_SIZE",
+                        "valueFrom": {
+                          "resourceFieldRef": {
+                            "resource": "limits.memory",
+                            "divisor": "1Gi"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY_ID",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      }
+                    ],
+                    "resources": {
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      },
+                      "requests": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      }
+                    },
+                    "volumeMounts": [
+                      {
+                        "name": "kafka-ssl",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-ssl"
+                      },
+                      {
+                        "name": "kafka-passwords",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-passwords"
+                      },
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "livenessProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 10,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 3
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": 9091,
+                        "scheme": "HTTP"
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 2
+                    },
+                    "startupProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 10,
+                      "successThreshold": 1,
+                      "failureThreshold": 18
+                    },
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "terminationGracePeriodSeconds": 2592000
+              }
+            },
+            "strategy": {
+              "type": "RollingUpdate",
+              "rollingUpdate": {
+                "maxUnavailable": 0,
+                "maxSurge": 1
+              }
+            },
+            "minReadySeconds": 30,
+            "progressDeadlineSeconds": 2592000
+          },
+          "status": {}
+        }
+      },
+      {
+        "component": "querynode",
+        "deployment": {
+          "metadata": {
+            "name": "legacy-milvus-querynode",
+            "namespace": "legacy",
+            "creationTimestamp": null,
+            "labels": {
+              "app.kubernetes.io/component": "querynode",
+              "app.kubernetes.io/instance": "legacy",
+              "app.kubernetes.io/managed-by": "milvus-operator",
+              "app.kubernetes.io/name": "milvus"
+            },
+            "ownerReferences": [
+              {
+                "apiVersion": "milvus.io/v1beta1",
+                "kind": "Milvus",
+                "name": "legacy",
+                "uid": "legacy-uid",
+                "controller": true,
+                "blockOwnerDeletion": true
+              }
+            ]
+          },
+          "spec": {
+            "replicas": 1,
+            "selector": {
+              "matchLabels": {
+                "app.kubernetes.io/component": "querynode",
+                "app.kubernetes.io/instance": "legacy",
+                "app.kubernetes.io/managed-by": "milvus-operator",
+                "app.kubernetes.io/name": "milvus"
+              }
+            },
+            "template": {
+              "metadata": {
+                "creationTimestamp": null,
+                "labels": {
+                  "app.kubernetes.io/component": "querynode",
+                  "app.kubernetes.io/instance": "legacy",
+                  "app.kubernetes.io/managed-by": "milvus-operator",
+                  "app.kubernetes.io/name": "milvus"
+                },
+                "annotations": {
+                  "checksum/kafka-passwords": "user-password-checksum",
+                  "checksum/kafka-ssl": "user-ca-checksum",
+                  "milvus.io/using-configmap": "legacy"
+                }
+              },
+              "spec": {
+                "volumes": [
+                  {
+                    "name": "kafka-ssl",
+                    "secret": {
+                      "secretName": "user-kafka-ssl",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "kafka-passwords",
+                    "secret": {
+                      "secretName": "user-kafka-passwords",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "milvus-config",
+                    "configMap": {
+                      "name": "legacy",
+                      "defaultMode": 511
+                    }
+                  },
+                  {
+                    "name": "tools",
+                    "emptyDir": {}
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "config",
+                    "image": "operator:v1.3.0",
+                    "command": [
+                      "/bin/sh"
+                    ],
+                    "args": [
+                      "/init.sh"
+                    ],
+                    "resources": {},
+                    "volumeMounts": [
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent",
+                    "securityContext": {
+                      "runAsUser": 1000,
+                      "runAsNonRoot": true
+                    }
+                  },
+                  {
+                    "name": "user-init",
+                    "image": "busybox:1.36",
+                    "command": [
+                      "true"
+                    ],
+                    "resources": {},
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "containers": [
+                  {
+                    "name": "querynode",
+                    "image": "milvus:v2.5.27",
+                    "args": [
+                      "/milvus/tools/run.sh",
+                      "milvus",
+                      "run",
+                      "querynode"
+                    ],
+                    "ports": [
+                      {
+                        "name": "metrics",
+                        "containerPort": 9091,
+                        "protocol": "TCP"
+                      }
+                    ],
+                    "env": [
+                      {
+                        "name": "MINIO_PORT",
+                        "value": "9000"
+                      },
+                      {
+                        "name": "CUSTOM_SETTING",
+                        "value": "keep"
+                      },
+                      {
+                        "name": "CACHE_SIZE",
+                        "valueFrom": {
+                          "resourceFieldRef": {
+                            "resource": "limits.memory",
+                            "divisor": "1Gi"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY_ID",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      }
+                    ],
+                    "resources": {
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      },
+                      "requests": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      }
+                    },
+                    "volumeMounts": [
+                      {
+                        "name": "kafka-ssl",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-ssl"
+                      },
+                      {
+                        "name": "kafka-passwords",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-passwords"
+                      },
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "livenessProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 10,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 3
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": 9091,
+                        "scheme": "HTTP"
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 2
+                    },
+                    "startupProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 10,
+                      "successThreshold": 1,
+                      "failureThreshold": 18
+                    },
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "terminationGracePeriodSeconds": 2592000
+              }
+            },
+            "strategy": {
+              "type": "RollingUpdate",
+              "rollingUpdate": {
+                "maxUnavailable": 0,
+                "maxSurge": 1
+              }
+            },
+            "minReadySeconds": 30,
+            "progressDeadlineSeconds": 2592000
+          },
+          "status": {}
+        }
+      },
+      {
+        "component": "indexnode",
+        "deployment": {
+          "metadata": {
+            "name": "legacy-milvus-indexnode",
+            "namespace": "legacy",
+            "creationTimestamp": null,
+            "labels": {
+              "app.kubernetes.io/component": "indexnode",
+              "app.kubernetes.io/instance": "legacy",
+              "app.kubernetes.io/managed-by": "milvus-operator",
+              "app.kubernetes.io/name": "milvus"
+            },
+            "ownerReferences": [
+              {
+                "apiVersion": "milvus.io/v1beta1",
+                "kind": "Milvus",
+                "name": "legacy",
+                "uid": "legacy-uid",
+                "controller": true,
+                "blockOwnerDeletion": true
+              }
+            ]
+          },
+          "spec": {
+            "replicas": 1,
+            "selector": {
+              "matchLabels": {
+                "app.kubernetes.io/component": "indexnode",
+                "app.kubernetes.io/instance": "legacy",
+                "app.kubernetes.io/managed-by": "milvus-operator",
+                "app.kubernetes.io/name": "milvus"
+              }
+            },
+            "template": {
+              "metadata": {
+                "creationTimestamp": null,
+                "labels": {
+                  "app.kubernetes.io/component": "indexnode",
+                  "app.kubernetes.io/instance": "legacy",
+                  "app.kubernetes.io/managed-by": "milvus-operator",
+                  "app.kubernetes.io/name": "milvus"
+                },
+                "annotations": {
+                  "checksum/kafka-passwords": "user-password-checksum",
+                  "checksum/kafka-ssl": "user-ca-checksum",
+                  "milvus.io/using-configmap": "legacy"
+                }
+              },
+              "spec": {
+                "volumes": [
+                  {
+                    "name": "kafka-ssl",
+                    "secret": {
+                      "secretName": "user-kafka-ssl",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "kafka-passwords",
+                    "secret": {
+                      "secretName": "user-kafka-passwords",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "milvus-config",
+                    "configMap": {
+                      "name": "legacy",
+                      "defaultMode": 511
+                    }
+                  },
+                  {
+                    "name": "tools",
+                    "emptyDir": {}
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "config",
+                    "image": "operator:v1.3.0",
+                    "command": [
+                      "/bin/sh"
+                    ],
+                    "args": [
+                      "/init.sh"
+                    ],
+                    "resources": {},
+                    "volumeMounts": [
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent",
+                    "securityContext": {
+                      "runAsUser": 1000,
+                      "runAsNonRoot": true
+                    }
+                  }
+                ],
+                "containers": [
+                  {
+                    "name": "indexnode",
+                    "image": "milvus:v2.5.27",
+                    "args": [
+                      "/milvus/tools/run.sh",
+                      "milvus",
+                      "run",
+                      "indexnode"
+                    ],
+                    "ports": [
+                      {
+                        "name": "metrics",
+                        "containerPort": 9091,
+                        "protocol": "TCP"
+                      }
+                    ],
+                    "env": [
+                      {
+                        "name": "MINIO_PORT",
+                        "value": "9000"
+                      },
+                      {
+                        "name": "CUSTOM_SETTING",
+                        "value": "keep"
+                      },
+                      {
+                        "name": "CACHE_SIZE",
+                        "valueFrom": {
+                          "resourceFieldRef": {
+                            "resource": "limits.memory",
+                            "divisor": "1Gi"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY_ID",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      }
+                    ],
+                    "resources": {
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      },
+                      "requests": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      }
+                    },
+                    "volumeMounts": [
+                      {
+                        "name": "kafka-ssl",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-ssl"
+                      },
+                      {
+                        "name": "kafka-passwords",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-passwords"
+                      },
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "livenessProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 10,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 3
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": 9091,
+                        "scheme": "HTTP"
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 2
+                    },
+                    "startupProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 10,
+                      "successThreshold": 1,
+                      "failureThreshold": 18
+                    },
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "terminationGracePeriodSeconds": 2592000
+              }
+            },
+            "strategy": {
+              "type": "RollingUpdate",
+              "rollingUpdate": {
+                "maxUnavailable": 0,
+                "maxSurge": 1
+              }
+            },
+            "minReadySeconds": 30,
+            "progressDeadlineSeconds": 2592000
+          },
+          "status": {}
+        }
+      },
+      {
+        "component": "proxy",
+        "deployment": {
+          "metadata": {
+            "name": "legacy-milvus-proxy",
+            "namespace": "legacy",
+            "creationTimestamp": null,
+            "labels": {
+              "app.kubernetes.io/component": "proxy",
+              "app.kubernetes.io/instance": "legacy",
+              "app.kubernetes.io/managed-by": "milvus-operator",
+              "app.kubernetes.io/name": "milvus"
+            },
+            "ownerReferences": [
+              {
+                "apiVersion": "milvus.io/v1beta1",
+                "kind": "Milvus",
+                "name": "legacy",
+                "uid": "legacy-uid",
+                "controller": true,
+                "blockOwnerDeletion": true
+              }
+            ]
+          },
+          "spec": {
+            "replicas": 1,
+            "selector": {
+              "matchLabels": {
+                "app.kubernetes.io/component": "proxy",
+                "app.kubernetes.io/instance": "legacy",
+                "app.kubernetes.io/managed-by": "milvus-operator",
+                "app.kubernetes.io/name": "milvus"
+              }
+            },
+            "template": {
+              "metadata": {
+                "creationTimestamp": null,
+                "labels": {
+                  "app.kubernetes.io/component": "proxy",
+                  "app.kubernetes.io/instance": "legacy",
+                  "app.kubernetes.io/managed-by": "milvus-operator",
+                  "app.kubernetes.io/name": "milvus",
+                  "milvus.io/service": "true"
+                },
+                "annotations": {
+                  "checksum/kafka-passwords": "user-password-checksum",
+                  "checksum/kafka-ssl": "user-ca-checksum",
+                  "milvus.io/using-configmap": "legacy"
+                }
+              },
+              "spec": {
+                "volumes": [
+                  {
+                    "name": "kafka-ssl",
+                    "secret": {
+                      "secretName": "user-kafka-ssl",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "kafka-passwords",
+                    "secret": {
+                      "secretName": "user-kafka-passwords",
+                      "defaultMode": 420
+                    }
+                  },
+                  {
+                    "name": "milvus-config",
+                    "configMap": {
+                      "name": "legacy",
+                      "defaultMode": 511
+                    }
+                  },
+                  {
+                    "name": "tools",
+                    "emptyDir": {}
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "config",
+                    "image": "operator:v1.3.0",
+                    "command": [
+                      "/bin/sh"
+                    ],
+                    "args": [
+                      "/init.sh"
+                    ],
+                    "resources": {},
+                    "volumeMounts": [
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "terminationMessagePath": "/dev/termination-log",
+                    "terminationMessagePolicy": "File",
+                    "imagePullPolicy": "IfNotPresent",
+                    "securityContext": {
+                      "runAsUser": 1000,
+                      "runAsNonRoot": true
+                    }
+                  }
+                ],
+                "containers": [
+                  {
+                    "name": "proxy",
+                    "image": "milvus:v2.5.27",
+                    "args": [
+                      "/milvus/tools/run.sh",
+                      "milvus",
+                      "run",
+                      "proxy"
+                    ],
+                    "ports": [
+                      {
+                        "name": "milvus",
+                        "containerPort": 19530,
+                        "protocol": "TCP"
+                      },
+                      {
+                        "name": "metrics",
+                        "containerPort": 9091,
+                        "protocol": "TCP"
+                      }
+                    ],
+                    "env": [
+                      {
+                        "name": "MINIO_PORT",
+                        "value": "9000"
+                      },
+                      {
+                        "name": "CUSTOM_SETTING",
+                        "value": "keep"
+                      },
+                      {
+                        "name": "CACHE_SIZE",
+                        "valueFrom": {
+                          "resourceFieldRef": {
+                            "resource": "limits.memory",
+                            "divisor": "1Gi"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_ACCESS_KEY_ID",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "accesskey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      },
+                      {
+                        "name": "MINIO_SECRET_ACCESS_KEY",
+                        "valueFrom": {
+                          "secretKeyRef": {
+                            "name": "legacy-minio",
+                            "key": "secretkey"
+                          }
+                        }
+                      }
+                    ],
+                    "resources": {
+                      "limits": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      },
+                      "requests": {
+                        "cpu": "1",
+                        "memory": "2Gi"
+                      }
+                    },
+                    "volumeMounts": [
+                      {
+                        "name": "kafka-ssl",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-ssl"
+                      },
+                      {
+                        "name": "kafka-passwords",
+                        "readOnly": true,
+                        "mountPath": "/user/kafka-passwords"
+                      },
+                      {
+                        "name": "milvus-config",
+                        "readOnly": true,
+                        "mountPath": "/milvus/configs/operator"
+                      },
+                      {
+                        "name": "tools",
+                        "mountPath": "/milvus/tools"
+                      }
+                    ],
+                    "livenessProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 10,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 3
+                    },
+                    "readinessProbe": {
+                      "httpGet": {
+                        "path": "/healthz",
+                        "port": 9091,
+                        "scheme": "HTTP"
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 15,
+                      "successThreshold": 1,
+                      "failureThreshold": 2
+                    },
+                    "startupProbe": {
+                      "tcpSocket": {
+                        "port": 9091
+                      },
+                      "timeoutSeconds": 3,
+                      "periodSeconds": 10,
+                      "successThreshold": 1,
+                      "failureThreshold": 18
+                    },
+                    "lifecycle": {
+                      "preStop": {
+                        "exec": {
+                          "command": [
+                            "sleep",
+                            "30"
+                          ]
+                        }
+                      }
+                    },
+                    "imagePullPolicy": "IfNotPresent"
+                  }
+                ],
+                "terminationGracePeriodSeconds": 2592000
+              }
+            },
+            "strategy": {
+              "type": "RollingUpdate",
+              "rollingUpdate": {
+                "maxUnavailable": 0,
+                "maxSurge": 1
+              }
+            },
+            "minReadySeconds": 30,
+            "progressDeadlineSeconds": 2592000
+          },
+          "status": {}
+        }
+      }
+    ]
+  }
+]
