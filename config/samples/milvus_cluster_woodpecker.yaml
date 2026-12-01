@@ -7,8 +7,8 @@ metadata:
     app: milvus
 spec:
   mode: cluster
-  components:
-    image: milvusdb/milvus:v3.0.6
+  components: 
+    image: milvusdb/milvus:v2.6.0
   config: {}
   dependencies:
     msgStreamType: woodpecker
