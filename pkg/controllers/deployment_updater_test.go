@@ -799,3 +799,44 @@ func TestMilvusDeploymentUpdater_StorageSecretMigration(t *testing.T) {
 		})
 	}
 }
+
+func TestMilvus_TerminationGracePeriodSeconds(t *testing.T) {
+	env := newTestEnv(t)
+	defer env.checkMocks()
+
+	t.Run("defaults to oneMonthSeconds when unset", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Default()
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(oneMonthSeconds), *template.Spec.TerminationGracePeriodSeconds)
+	})
+
+	t.Run("global terminationGracePeriodSeconds overrides default", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Spec.Com.TerminationGracePeriodSeconds = int64Ptr(120)
+		inst.Default()
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(120), *template.Spec.TerminationGracePeriodSeconds)
+	})
+
+	t.Run("component terminationGracePeriodSeconds overrides global", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Spec.Com.TerminationGracePeriodSeconds = int64Ptr(120)
+		inst.Default()
+		inst.Spec.Com.QueryNode.TerminationGracePeriodSeconds = int64Ptr(180)
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(180), *template.Spec.TerminationGracePeriodSeconds)
+	})
+}

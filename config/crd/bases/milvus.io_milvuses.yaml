@@ -1002,6 +1002,10 @@ spec:
                 - NodePort
                 - LoadBalancer
                 type: string
+              terminationGracePeriodSeconds:
+                format: int64
+                minimum: 0
+                type: integer
               tolerations:
                 items:
                   properties:
@@ -2401,6 +2405,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -2477,6 +2499,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -3196,6 +3222,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -3272,6 +3316,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -4609,6 +4657,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -4695,6 +4761,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -5526,6 +5596,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -5602,6 +5690,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -6317,6 +6409,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -6403,6 +6513,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -7125,6 +7239,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -7201,6 +7333,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -8586,6 +8722,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -8691,6 +8845,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -9406,6 +9564,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -9482,6 +9658,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -10819,6 +10999,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -10905,6 +11103,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -11669,6 +11871,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -11745,6 +11965,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -12500,6 +12724,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -12605,6 +12847,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -13945,6 +14191,24 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                          unhealthyPodEvictionPolicy:
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
                       podLabels:
                         additionalProperties:
                           type: string
@@ -14021,6 +14285,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -14160,6 +14428,10 @@ spec:
                     - string
                     - integer
                     type: string
+                  terminationGracePeriodSeconds:
+                    format: int64
+                    minimum: 0
+                    type: integer
                   tolerations:
                     items:
                       properties:

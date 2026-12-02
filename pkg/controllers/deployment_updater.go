@@ -323,6 +323,9 @@ func updateScheduleSpec(template *corev1.PodTemplateSpec, updater deploymentUpda
 	template.Spec.ImagePullSecrets = mergedComSpec.ImagePullSecrets
 	template.Spec.ServiceAccountName = mergedComSpec.ServiceAccountName
 	template.Spec.PriorityClassName = mergedComSpec.PriorityClassName
+	if mergedComSpec.TerminationGracePeriodSeconds != nil {
+		template.Spec.TerminationGracePeriodSeconds = int64Ptr(*mergedComSpec.TerminationGracePeriodSeconds)
+	}
 }
 
 func updateUserDefinedVolumes(template *corev1.PodTemplateSpec, updater deploymentUpdater) {
@@ -584,7 +587,10 @@ func updateSomeFieldsOnlyWhenRolling(template *corev1.PodTemplateSpec, updater d
 	// deployment.spec.progressDeadlineSeconds to one month, to avoid kill -9 on pod automatically.
 	// so that when pod stuck on rolling, the service will still be available.
 	// We'll have enough time to find the root cause and handle it gracefully.
-	template.Spec.TerminationGracePeriodSeconds = int64Ptr(int64(oneMonthSeconds))
+	// Respect an explicit user-configured value when provided.
+	if updater.GetMergedComponentSpec().TerminationGracePeriodSeconds == nil {
+		template.Spec.TerminationGracePeriodSeconds = int64Ptr(int64(oneMonthSeconds))
+	}
 }
 
 func updateProbes(container *corev1.Container, spec ComponentSpec) {

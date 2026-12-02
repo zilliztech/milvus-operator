@@ -69,6 +69,7 @@ func (r *MilvusReconciler) ReconcileMilvus(ctx context.Context, mc v1beta1.Milvu
 		r.ReconcilePVCs,
 		r.ReconcileDeployments,
 		r.ReconcileHPAs,
+		r.ReconcilePDBs,
 		r.ReconcileServices,
 		r.ReconcileIngress,
 		r.ReconcilePodMonitor,
