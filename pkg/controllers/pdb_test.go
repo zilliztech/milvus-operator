@@ -41,7 +41,7 @@ func TestReconcilePDBs(t *testing.T) {
 		mc := env.Inst
 		mc.Spec.Mode = v1beta1.MilvusModeStandalone
 		mc.Spec.Com.Standalone = &v1beta1.MilvusStandalone{}
-		mc.Spec.Com.Standalone.PodDisruptionBudget = &v1beta1.PodDisruptionBudgetSpec{}
+		mc.Spec.Com.Standalone.PodDisruptionBudget = &v1beta1.Values{Data: map[string]interface{}{}}
 		mc.Default()
 
 		mockClient.EXPECT().List(gomock.Any(), gomock.AssignableToTypeOf(&policyv1.PodDisruptionBudgetList{}), gomock.Any()).
@@ -57,10 +57,7 @@ func TestReconcilePDBs(t *testing.T) {
 		mc.UID = types.UID("milvus-uid-1")
 		mc.Spec.Mode = v1beta1.MilvusModeCluster
 		mc.Default()
-		one := intstr.FromInt(1)
-		mc.Spec.Com.Proxy.PodDisruptionBudget = &v1beta1.PodDisruptionBudgetSpec{
-			MaxUnavailable: &one,
-		}
+		mc.Spec.Com.Proxy.PodDisruptionBudget = &v1beta1.Values{Data: map[string]interface{}{"maxUnavailable": 1}}
 		// QueryNode PDB was removed, CDC is disabled; Proxy has a conflicting external PDB
 		isController := true
 

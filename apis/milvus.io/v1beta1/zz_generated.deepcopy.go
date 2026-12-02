@@ -45,8 +45,7 @@ func (in *Component) DeepCopyInto(out *Component) {
 	}
 	if in.PodDisruptionBudget != nil {
 		in, out := &in.PodDisruptionBudget, &out.PodDisruptionBudget
-		*out = new(PodDisruptionBudgetSpec)
-		(*in).DeepCopyInto(*out)
+		*out = (*in).DeepCopy()
 	}
 	if in.SideCars != nil {
 		in, out := &in.SideCars, &out.SideCars

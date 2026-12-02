@@ -366,16 +366,16 @@ func (c MilvusComponent) GetHPAName(instanceName string) string {
 	return fmt.Sprintf("%s-milvus-%s-hpa", instanceName, c.Name)
 }
 
-// GetPDBSpec returns the PodDisruptionBudget spec for the component
-func (c MilvusComponent) GetPDBSpec(spec v1beta1.MilvusSpec) *v1beta1.PodDisruptionBudgetSpec {
+// GetPDBSpec returns the decoded PodDisruptionBudget spec for the component
+func (c MilvusComponent) GetPDBSpec(spec v1beta1.MilvusSpec) (*v1beta1.PodDisruptionBudgetSpec, error) {
 	componentField := reflect.ValueOf(spec.Com).FieldByName(c.FieldName)
 	if componentField.IsNil() {
-		return nil
+		return nil, nil
 	}
-	pdb, _ := componentField.Elem().
+	pdbRaw, _ := componentField.Elem().
 		FieldByName("Component").
-		FieldByName("PodDisruptionBudget").Interface().(*v1beta1.PodDisruptionBudgetSpec)
-	return pdb
+		FieldByName("PodDisruptionBudget").Interface().(*v1beta1.Values)
+	return v1beta1.ParsePodDisruptionBudget(pdbRaw)
 }
 
 // GetPDBName returns the name of the PodDisruptionBudget for the component

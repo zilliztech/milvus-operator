@@ -72,9 +72,9 @@ func (r *Milvus) ConvertFrom(srcRaw conversion.Hub) error {
 		src.Spec.Com.Standalone = &v1beta1.MilvusStandalone{}
 	}
 	r.Spec.ComponentSpec = src.Spec.Com.Standalone.ComponentSpec
-	if r.Spec.ComponentSpec.TerminationGracePeriodSeconds == nil && src.Spec.Com.TerminationGracePeriodSeconds != nil {
+	if r.Spec.TerminationGracePeriodSeconds == nil && src.Spec.Com.TerminationGracePeriodSeconds != nil {
 		v := *src.Spec.Com.TerminationGracePeriodSeconds
-		r.Spec.ComponentSpec.TerminationGracePeriodSeconds = &v
+		r.Spec.TerminationGracePeriodSeconds = &v
 	}
 
 	r.Spec.Replicas = src.Spec.Com.Standalone.Replicas

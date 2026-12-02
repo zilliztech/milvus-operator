@@ -29,7 +29,11 @@ func (r *MilvusReconciler) ReconcilePDBs(ctx context.Context, mc v1beta1.Milvus)
 	var errs []error
 	if !isUpgradeStopping(mc) {
 		for _, component := range GetComponentsBySpec(mc.Spec) {
-			pdbSpec := component.GetPDBSpec(mc.Spec)
+			pdbSpec, err := component.GetPDBSpec(mc.Spec)
+			if err != nil {
+				errs = append(errs, errors.Wrapf(err, "reconcile PDB for component %s: invalid PDB spec", component.Name))
+				continue
+			}
 			if pdbSpec == nil {
 				continue
 			}

@@ -654,8 +654,7 @@ func (in *MilvusSpec) DeepCopyInto(out *MilvusSpec) {
 	}
 	if in.PodDisruptionBudget != nil {
 		in, out := &in.PodDisruptionBudget, &out.PodDisruptionBudget
-		*out = new(v1beta1.PodDisruptionBudgetSpec)
-		(*in).DeepCopyInto(*out)
+		*out = (*in).DeepCopy()
 	}
 	in.Persistence.DeepCopyInto(&out.Persistence)
 	if in.Ingress != nil {

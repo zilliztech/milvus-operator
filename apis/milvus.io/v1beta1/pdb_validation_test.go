@@ -4,23 +4,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	policyv1 "k8s.io/api/policy/v1"
-	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
-func TestValidatePodDisruptionBudgets(t *testing.T) {
-	intVal := func(v int) *intstr.IntOrString {
-		x := intstr.FromInt(v)
-		return &x
-	}
-	strVal := func(v string) *intstr.IntOrString {
-		x := intstr.FromString(v)
-		return &x
-	}
-	policyVal := func(v policyv1.UnhealthyPodEvictionPolicyType) *policyv1.UnhealthyPodEvictionPolicyType {
-		return &v
-	}
+func pdbValues(data map[string]interface{}) *Values {
+	return &Values{Data: data}
+}
 
+func TestValidatePodDisruptionBudgets(t *testing.T) {
 	newClusterMilvus := func() *Milvus {
 		m := &Milvus{}
 		m.Name = "test-milvus"
@@ -31,10 +21,10 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 	t.Run("valid maxUnavailable int and AlwaysAllow", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.QueryNode.PodDisruptionBudget = &PodDisruptionBudgetSpec{
-			MaxUnavailable:             intVal(1),
-			UnhealthyPodEvictionPolicy: policyVal(policyv1.AlwaysAllow),
-		}
+		m.Spec.Com.QueryNode.PodDisruptionBudget = pdbValues(map[string]interface{}{
+			"maxUnavailable":             1,
+			"unhealthyPodEvictionPolicy": "AlwaysAllow",
+		})
 		_, err := m.ValidateCreate()
 		assert.NoError(t, err)
 		_, err = m.ValidateUpdate(newClusterMilvus())
@@ -43,17 +33,17 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 	t.Run("valid minAvailable percentage and IfHealthyBudget", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{
-			MinAvailable:               strVal("50%"),
-			UnhealthyPodEvictionPolicy: policyVal(policyv1.IfHealthyBudget),
-		}
+		m.Spec.Com.Proxy.PodDisruptionBudget = pdbValues(map[string]interface{}{
+			"minAvailable":               "50%",
+			"unhealthyPodEvictionPolicy": "IfHealthyBudget",
+		})
 		_, err := m.ValidateCreate()
 		assert.NoError(t, err)
 	})
 
 	t.Run("invalid empty PDB spec", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{}
+		m.Spec.Com.Proxy.PodDisruptionBudget = pdbValues(map[string]interface{}{})
 		_, err := m.ValidateCreate()
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "exactly one of minAvailable or maxUnavailable must be specified")
@@ -61,9 +51,9 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 	t.Run("invalid PDB with only unhealthyPodEvictionPolicy", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{
-			UnhealthyPodEvictionPolicy: policyVal(policyv1.AlwaysAllow),
-		}
+		m.Spec.Com.Proxy.PodDisruptionBudget = pdbValues(map[string]interface{}{
+			"unhealthyPodEvictionPolicy": "AlwaysAllow",
+		})
 		_, err := m.ValidateCreate()
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "exactly one of minAvailable or maxUnavailable must be specified")
@@ -71,10 +61,10 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 	t.Run("invalid both minAvailable and maxUnavailable set", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{
-			MinAvailable:   intVal(1),
-			MaxUnavailable: intVal(1),
-		}
+		m.Spec.Com.Proxy.PodDisruptionBudget = pdbValues(map[string]interface{}{
+			"minAvailable":   1,
+			"maxUnavailable": 1,
+		})
 		_, err := m.ValidateCreate()
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "exactly one of minAvailable or maxUnavailable must be specified")
@@ -82,9 +72,9 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 	t.Run("invalid negative int", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.DataNode.PodDisruptionBudget = &PodDisruptionBudgetSpec{
-			MaxUnavailable: intVal(-1),
-		}
+		m.Spec.Com.DataNode.PodDisruptionBudget = pdbValues(map[string]interface{}{
+			"maxUnavailable": -1,
+		})
 		_, err := m.ValidateCreate()
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "nonnegative integer or percentage")
@@ -92,9 +82,9 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 	t.Run("invalid percentage over 100%", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.QueryNode.PodDisruptionBudget = &PodDisruptionBudgetSpec{
-			MinAvailable: strVal("101%"),
-		}
+		m.Spec.Com.QueryNode.PodDisruptionBudget = pdbValues(map[string]interface{}{
+			"minAvailable": "101%",
+		})
 		_, err := m.ValidateCreate()
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "must not exceed 100%")
@@ -102,10 +92,10 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 	t.Run("invalid unhealthyPodEvictionPolicy", func(t *testing.T) {
 		m := newClusterMilvus()
-		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{
-			MaxUnavailable:             intVal(1),
-			UnhealthyPodEvictionPolicy: policyVal(policyv1.UnhealthyPodEvictionPolicyType("InvalidPolicy")),
-		}
+		m.Spec.Com.Proxy.PodDisruptionBudget = pdbValues(map[string]interface{}{
+			"maxUnavailable":             1,
+			"unhealthyPodEvictionPolicy": "InvalidPolicy",
+		})
 		_, err := m.ValidateCreate()
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "unhealthyPodEvictionPolicy")

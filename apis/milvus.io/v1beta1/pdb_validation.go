@@ -25,12 +25,18 @@ func (r *Milvus) validatePodDisruptionBudgets() field.ErrorList {
 		if !comField.IsValid() {
 			continue
 		}
-		pdb := comField.Interface().(Component).PodDisruptionBudget
-		if pdb == nil {
+		pdbRaw := comField.Interface().(Component).PodDisruptionBudget
+		if pdbRaw == nil {
 			continue
 		}
 		name := strings.Split(components.Type().Field(i).Tag.Get("json"), ",")[0]
-		allErrs = append(allErrs, validatePodDisruptionBudget(pdb, path.Child(name, "podDisruptionBudget"))...)
+		pdbPath := path.Child(name, "podDisruptionBudget")
+		pdb, err := ParsePodDisruptionBudget(pdbRaw)
+		if err != nil {
+			allErrs = append(allErrs, field.Invalid(pdbPath, pdbRaw, err.Error()))
+			continue
+		}
+		allErrs = append(allErrs, validatePodDisruptionBudget(pdb, pdbPath)...)
 	}
 	return allErrs
 }

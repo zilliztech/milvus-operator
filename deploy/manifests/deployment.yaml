@@ -1075,27 +1075,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -1896,27 +1878,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -3335,27 +3299,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -4278,27 +4224,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -5095,27 +5023,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -5929,27 +5839,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -7416,27 +7308,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -8262,27 +8136,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -9701,27 +9557,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -10577,27 +10415,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -11434,27 +11254,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -12905,27 +12707,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -14705,26 +14489,9 @@ spec:
                   type: string
                 type: object
               podDisruptionBudget:
-                properties:
-                  maxUnavailable:
-                    anyOf:
-                    - type: integer
-                    - type: string
-                    x-kubernetes-int-or-string: true
-                  minAvailable:
-                    anyOf:
-                    - type: integer
-                    - type: string
-                    x-kubernetes-int-or-string: true
-                  unhealthyPodEvictionPolicy:
-                    enum:
-                    - IfHealthyBudget
-                    - AlwaysAllow
-                    type: string
+                nullable: true
                 type: object
-                x-kubernetes-validations:
-                - message: exactly one of minAvailable or maxUnavailable must be specified
-                  rule: has(self.minAvailable) != has(self.maxUnavailable)
+                x-kubernetes-preserve-unknown-fields: true
               podLabels:
                 additionalProperties:
                   type: string
@@ -16220,27 +15987,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -17041,27 +16790,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -18480,27 +18211,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -19423,27 +19136,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -20240,27 +19935,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -21074,27 +20751,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -22561,27 +22220,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -23407,27 +23048,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -24846,27 +24469,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -25722,27 +25327,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -26579,27 +26166,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -28050,27 +27619,9 @@ spec:
                           type: string
                         type: object
                       podDisruptionBudget:
-                        properties:
-                          maxUnavailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          minAvailable:
-                            anyOf:
-                            - type: integer
-                            - type: string
-                            x-kubernetes-int-or-string: true
-                          unhealthyPodEvictionPolicy:
-                            enum:
-                            - IfHealthyBudget
-                            - AlwaysAllow
-                            type: string
+                        nullable: true
                         type: object
-                        x-kubernetes-validations:
-                        - message: exactly one of minAvailable or maxUnavailable must
-                            be specified
-                          rule: has(self.minAvailable) != has(self.maxUnavailable)
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string

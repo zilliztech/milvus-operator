@@ -23,9 +23,11 @@ func TestMilvusConversion_PDBAndTerminationGracePeriodRoundTrip(t *testing.T) {
 	src.Spec.Com.Standalone = &v1beta1.MilvusStandalone{
 		ServiceComponent: v1beta1.ServiceComponent{
 			Component: v1beta1.Component{
-				PodDisruptionBudget: &v1beta1.PodDisruptionBudgetSpec{
-					MaxUnavailable:             &one,
-					UnhealthyPodEvictionPolicy: &alwaysAllow,
+				PodDisruptionBudget: &v1beta1.Values{
+					Data: map[string]interface{}{
+						"maxUnavailable":             1,
+						"unhealthyPodEvictionPolicy": "AlwaysAllow",
+					},
 				},
 			},
 		},
@@ -34,16 +36,20 @@ func TestMilvusConversion_PDBAndTerminationGracePeriodRoundTrip(t *testing.T) {
 	alpha := &Milvus{}
 	assert.NoError(t, alpha.ConvertFrom(src))
 	assert.NotNil(t, alpha.Spec.PodDisruptionBudget)
-	assert.Equal(t, &one, alpha.Spec.PodDisruptionBudget.MaxUnavailable)
-	assert.Equal(t, &alwaysAllow, alpha.Spec.PodDisruptionBudget.UnhealthyPodEvictionPolicy)
+	parsedAlpha, err := v1beta1.ParsePodDisruptionBudget(alpha.Spec.PodDisruptionBudget)
+	assert.NoError(t, err)
+	assert.Equal(t, &one, parsedAlpha.MaxUnavailable)
+	assert.Equal(t, &alwaysAllow, parsedAlpha.UnhealthyPodEvictionPolicy)
 	assert.NotNil(t, alpha.Spec.TerminationGracePeriodSeconds)
 	assert.Equal(t, int64(120), *alpha.Spec.TerminationGracePeriodSeconds)
 
 	dst := &v1beta1.Milvus{}
 	assert.NoError(t, alpha.ConvertTo(dst))
 	assert.NotNil(t, dst.Spec.Com.Standalone.PodDisruptionBudget)
-	assert.Equal(t, &one, dst.Spec.Com.Standalone.PodDisruptionBudget.MaxUnavailable)
-	assert.Equal(t, &alwaysAllow, dst.Spec.Com.Standalone.PodDisruptionBudget.UnhealthyPodEvictionPolicy)
+	parsedDst, err := v1beta1.ParsePodDisruptionBudget(dst.Spec.Com.Standalone.PodDisruptionBudget)
+	assert.NoError(t, err)
+	assert.Equal(t, &one, parsedDst.MaxUnavailable)
+	assert.Equal(t, &alwaysAllow, parsedDst.UnhealthyPodEvictionPolicy)
 	assert.NotNil(t, dst.Spec.Com.Standalone.TerminationGracePeriodSeconds)
 	assert.Equal(t, int64(120), *dst.Spec.Com.Standalone.TerminationGracePeriodSeconds)
 }
