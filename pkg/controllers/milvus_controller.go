@@ -24,6 +24,7 @@ import (
 	pkgErr "github.com/pkg/errors"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -236,6 +237,7 @@ func (r *MilvusReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	builder := ctrl.NewControllerManagedBy(mgr).
 		For(&milvusv1beta1.Milvus{}).
 		Owns(&appsv1.Deployment{}, ctrlbuilder.WithPredicates(rolloutDeploymentDeletionPredicate())).
+		Owns(&policyv1.PodDisruptionBudget{}, ctrlbuilder.WithPredicates(pdbEventPredicate())).
 		// reconcile when a secret referenced by the milvus spec changes
 		Watches(&corev1.Secret{},
 			handler.EnqueueRequestsFromMapFunc(r.mapSecretToMilvusRequests),
@@ -253,6 +255,23 @@ func (r *MilvusReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	} */
 
 	return builder.Complete(r)
+}
+
+// pdbEventPredicate triggers reconciliation when an owned PodDisruptionBudget is
+// deleted or its spec (generation) changes, ignoring status-only updates from
+// Kubernetes' disruption controller.
+func pdbEventPredicate() predicate.Funcs {
+	return predicate.Funcs{
+		CreateFunc:  func(event.CreateEvent) bool { return false },
+		GenericFunc: func(event.GenericEvent) bool { return false },
+		DeleteFunc:  func(event.DeleteEvent) bool { return true },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			if e.ObjectOld == nil || e.ObjectNew == nil {
+				return false
+			}
+			return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration()
+		},
+	}
 }
 
 // A standby deletion does not necessarily change the status of its Milvus owner.

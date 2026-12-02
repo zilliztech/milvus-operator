@@ -10,6 +10,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 )
 
+const preStopSleepSeconds = 30
+
 func (r *Milvus) validatePodDisruptionBudgets() field.ErrorList {
 	path := field.NewPath("spec", "components")
 	var allErrs field.ErrorList
@@ -38,8 +40,8 @@ func validatePodDisruptionBudget(pdb *PodDisruptionBudgetSpec, path *field.Path)
 		return nil
 	}
 	var allErrs field.ErrorList
-	if pdb.MinAvailable != nil && pdb.MaxUnavailable != nil {
-		allErrs = append(allErrs, field.Invalid(path, pdb, "minAvailable and maxUnavailable cannot both be specified"))
+	if (pdb.MinAvailable == nil) == (pdb.MaxUnavailable == nil) {
+		allErrs = append(allErrs, field.Invalid(path, pdb, "exactly one of minAvailable or maxUnavailable must be specified"))
 	}
 	for _, item := range []struct {
 		name  string
@@ -102,5 +104,38 @@ func (r *Milvus) validateTerminationGracePeriodSeconds() field.ErrorList {
 			))
 		}
 	}
+
+	// Proxy and Standalone inject a 30s preStop sleep hook when rolling update is enabled.
+	// Ensure their effective terminationGracePeriodSeconds leaves time for SIGTERM handling.
+	rollingEnabled := r.Spec.Com.EnableRollingUpdate == nil || *r.Spec.Com.EnableRollingUpdate
+	if rollingEnabled {
+		var compGrace *int64
+		var compName string
+		if r.Spec.Mode == MilvusModeCluster {
+			compName = "proxy"
+			if r.Spec.Com.Proxy != nil {
+				compGrace = r.Spec.Com.Proxy.TerminationGracePeriodSeconds
+			}
+		} else {
+			compName = "standalone"
+			if r.Spec.Com.Standalone != nil {
+				compGrace = r.Spec.Com.Standalone.TerminationGracePeriodSeconds
+			}
+		}
+		effective := r.Spec.Com.TerminationGracePeriodSeconds
+		errPath := path.Child("terminationGracePeriodSeconds")
+		if compGrace != nil {
+			effective = compGrace
+			errPath = path.Child(compName, "terminationGracePeriodSeconds")
+		}
+		if effective != nil && *effective >= 0 && *effective <= preStopSleepSeconds {
+			allErrs = append(allErrs, field.Invalid(
+				errPath,
+				*effective,
+				"must be greater than 30 when rolling update is enabled, because proxy/standalone injects a 30s preStop hook",
+			))
+		}
+	}
+
 	return allErrs
 }

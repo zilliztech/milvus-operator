@@ -47,8 +47,9 @@ func (r *MilvusSpec) ConvertSpecTo(dst *v1beta1.MilvusSpec) {
 		Standalone: &v1beta1.MilvusStandalone{
 			ServiceComponent: v1beta1.ServiceComponent{
 				Component: v1beta1.Component{
-					ComponentSpec: r.ComponentSpec,
-					Replicas:      r.Replicas,
+					ComponentSpec:       r.ComponentSpec,
+					Replicas:            r.Replicas,
+					PodDisruptionBudget: r.PodDisruptionBudget,
 				},
 				ServiceType:           r.ServiceType,
 				AdditionalPort:        r.AdditionalPort,
@@ -71,8 +72,13 @@ func (r *Milvus) ConvertFrom(srcRaw conversion.Hub) error {
 		src.Spec.Com.Standalone = &v1beta1.MilvusStandalone{}
 	}
 	r.Spec.ComponentSpec = src.Spec.Com.Standalone.ComponentSpec
+	if r.Spec.ComponentSpec.TerminationGracePeriodSeconds == nil && src.Spec.Com.TerminationGracePeriodSeconds != nil {
+		v := *src.Spec.Com.TerminationGracePeriodSeconds
+		r.Spec.ComponentSpec.TerminationGracePeriodSeconds = &v
+	}
 
 	r.Spec.Replicas = src.Spec.Com.Standalone.Replicas
+	r.Spec.PodDisruptionBudget = src.Spec.Com.Standalone.PodDisruptionBudget
 	r.Spec.ServiceType = src.Spec.Com.Standalone.ServiceType
 	r.Spec.AdditionalPort = src.Spec.Com.Standalone.AdditionalPort
 	r.Spec.ServiceIPFamilyPolicy = src.Spec.Com.Standalone.ServiceIPFamilyPolicy

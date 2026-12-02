@@ -325,7 +325,12 @@ func updateScheduleSpec(template *corev1.PodTemplateSpec, updater deploymentUpda
 	template.Spec.PriorityClassName = mergedComSpec.PriorityClassName
 	if mergedComSpec.TerminationGracePeriodSeconds != nil {
 		template.Spec.TerminationGracePeriodSeconds = int64Ptr(*mergedComSpec.TerminationGracePeriodSeconds)
-	} else if template.Spec.TerminationGracePeriodSeconds != nil {
+		if template.Annotations == nil {
+			template.Annotations = map[string]string{}
+		}
+		template.Annotations[v1beta1.TerminationGracePeriodManagedAnnotation] = v1beta1.TrueStr
+	} else if template.Annotations[v1beta1.TerminationGracePeriodManagedAnnotation] == v1beta1.TrueStr {
+		delete(template.Annotations, v1beta1.TerminationGracePeriodManagedAnnotation)
 		template.Spec.TerminationGracePeriodSeconds = int64Ptr(int64(oneMonthSeconds))
 	}
 }

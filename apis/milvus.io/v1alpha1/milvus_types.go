@@ -38,6 +38,10 @@ type MilvusSpec struct {
 	// +kubebuilder:validation:Optional
 	Replicas *int32 `json:"replicas,omitempty"`
 
+	// PodDisruptionBudget defines the PodDisruptionBudget configuration for standalone Milvus
+	// +kubebuilder:validation:Optional
+	PodDisruptionBudget *v1beta1.PodDisruptionBudgetSpec `json:"podDisruptionBudget,omitempty"`
+
 	// +kubebuilder:validation:Optional
 	Persistence v1beta1.Persistence `json:"persistence,omitempty"`
 

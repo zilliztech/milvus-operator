@@ -852,5 +852,21 @@ func TestMilvus_TerminationGracePeriodSeconds(t *testing.T) {
 		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), false)
 		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
 		assert.Equal(t, int64(oneMonthSeconds), *template.Spec.TerminationGracePeriodSeconds)
+		assert.NotContains(t, template.Annotations, v1beta1.TerminationGracePeriodManagedAnnotation)
+	})
+
+	t.Run("legacy template without managed annotation is not rolled when field is unset", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Default()
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		// Simulate a legacy cluster whose Deployment has a pre-existing 30s grace period
+		template.Spec.TerminationGracePeriodSeconds = int64Ptr(30)
+		delete(template.Annotations, v1beta1.TerminationGracePeriodManagedAnnotation)
+
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), false)
+		assert.Equal(t, int64(30), *template.Spec.TerminationGracePeriodSeconds)
 	})
 }

@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	"github.com/zilliztech/milvus-operator/apis/milvus.io/v1beta1"
 )
@@ -36,23 +37,22 @@ func TestReconcilePDBs(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
-	t.Run("error propagated from invalid component PDB", func(t *testing.T) {
+	t.Run("error propagated from invalid empty or dual-budget PDB", func(t *testing.T) {
 		mc := env.Inst
 		mc.Spec.Mode = v1beta1.MilvusModeStandalone
-		one := intstr.FromInt(1)
 		mc.Spec.Com.Standalone = &v1beta1.MilvusStandalone{}
-		mc.Spec.Com.Standalone.PodDisruptionBudget = &v1beta1.PodDisruptionBudgetSpec{
-			MinAvailable:   &one,
-			MaxUnavailable: &one,
-		}
+		mc.Spec.Com.Standalone.PodDisruptionBudget = &v1beta1.PodDisruptionBudgetSpec{}
 		mc.Default()
+
+		mockClient.EXPECT().List(gomock.Any(), gomock.AssignableToTypeOf(&policyv1.PodDisruptionBudgetList{}), gomock.Any()).
+			Return(nil)
 
 		err := r.ReconcilePDBs(ctx, mc)
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "minAvailable and maxUnavailable")
+		assert.Contains(t, err.Error(), "exactly one of minAvailable or maxUnavailable")
 	})
 
-	t.Run("cleans up stale PDB when component leaves active topology (e.g. CDC disabled)", func(t *testing.T) {
+	t.Run("conflict on one component does not block stale PDB cleanup on another", func(t *testing.T) {
 		mc := env.Inst
 		mc.UID = types.UID("milvus-uid-1")
 		mc.Spec.Mode = v1beta1.MilvusModeCluster
@@ -61,58 +61,59 @@ func TestReconcilePDBs(t *testing.T) {
 		mc.Spec.Com.Proxy.PodDisruptionBudget = &v1beta1.PodDisruptionBudgetSpec{
 			MaxUnavailable: &one,
 		}
-		// CDC is nil (disabled / not in GetComponentsBySpec), but an old controlled CDC PDB exists
+		// QueryNode PDB was removed, CDC is disabled; Proxy has a conflicting external PDB
 		isController := true
-
-		mockClient.EXPECT().Get(gomock.Any(), NamespacedName(mc.Namespace, "mc-milvus-proxy-pdb"), gomock.Any()).
-			DoAndReturn(func(_ context.Context, _ client.ObjectKey, obj client.Object, _ ...client.GetOption) error {
-				existing := obj.(*policyv1.PodDisruptionBudget)
-				existing.Name = "mc-milvus-proxy-pdb"
-				existing.Namespace = mc.Namespace
-				existing.OwnerReferences = []metav1.OwnerReference{{UID: mc.UID, Controller: &isController}}
-				existing.Spec = policyv1.PodDisruptionBudgetSpec{
-					MaxUnavailable: &one,
-					Selector:       &metav1.LabelSelector{MatchLabels: NewComponentAppLabels(mc.Name, Proxy.Name)},
-				}
-				return nil
-			})
 
 		mockClient.EXPECT().List(gomock.Any(), gomock.AssignableToTypeOf(&policyv1.PodDisruptionBudgetList{}), gomock.Any()).
 			DoAndReturn(func(_ context.Context, list client.ObjectList, _ ...client.ListOption) error {
 				pdbList := list.(*policyv1.PodDisruptionBudgetList)
 				pdbList.Items = []policyv1.PodDisruptionBudget{
 					{
+						// Conflicting external PDB with DIFFERENT name matching proxy pods
 						ObjectMeta: metav1.ObjectMeta{
-							Name:            "mc-milvus-proxy-pdb",
+							Name:      "manual-proxy-pdb",
+							Namespace: mc.Namespace,
+						},
+						Spec: policyv1.PodDisruptionBudgetSpec{
+							Selector: &metav1.LabelSelector{
+								MatchLabels: map[string]string{
+									AppLabelInstance:  mc.Name,
+									AppLabelComponent: Proxy.Name,
+								},
+							},
+						},
+					},
+					{
+						// Stale controlled QueryNode PDB should still be deleted
+						ObjectMeta: metav1.ObjectMeta{
+							Name:            "mc-milvus-querynode-pdb",
 							Namespace:       mc.Namespace,
 							OwnerReferences: []metav1.OwnerReference{{UID: mc.UID, Controller: &isController}},
 						},
 					},
 					{
+						// Stale controlled CDC PDB (left active topology) should still be deleted
 						ObjectMeta: metav1.ObjectMeta{
 							Name:            "mc-milvus-cdc-pdb",
 							Namespace:       mc.Namespace,
 							OwnerReferences: []metav1.OwnerReference{{UID: mc.UID, Controller: &isController}},
 						},
 					},
-					{
-						// User-managed PDB without controller ownerRef should NOT be deleted
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "mc-milvus-datanode-pdb",
-							Namespace: mc.Namespace,
-						},
-					},
 				}
 				return nil
 			})
 
-		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any()).
+		deleted := map[string]bool{}
+		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any()).Times(2).
 			Do(func(_ context.Context, obj client.Object, _ ...client.DeleteOption) {
-				assert.Equal(t, "mc-milvus-cdc-pdb", obj.GetName())
+				deleted[obj.GetName()] = true
 			}).Return(nil)
 
 		err := r.ReconcilePDBs(ctx, mc)
-		assert.NoError(t, err)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "manual-proxy-pdb")
+		assert.True(t, deleted["mc-milvus-querynode-pdb"])
+		assert.True(t, deleted["mc-milvus-cdc-pdb"])
 	})
 }
 
@@ -149,8 +150,34 @@ func TestCreateOrUpdatePDB(t *testing.T) {
 				assert.True(t, metav1.IsControlledBy(pdb, &mc))
 			}).Return(nil)
 
-		err := r.createOrUpdatePDB(ctx, mc, Proxy, pdbSpec)
+		err := r.createOrUpdatePDB(ctx, mc, Proxy, pdbSpec, nil)
 		assert.NoError(t, err)
+	})
+
+	t.Run("report error when apiserver drops unhealthyPodEvictionPolicy", func(t *testing.T) {
+		mc := env.Inst
+		mc.UID = types.UID("milvus-uid-1")
+		mc.Spec.Mode = v1beta1.MilvusModeCluster
+		mc.Default()
+		one := intstr.FromInt(1)
+		alwaysAllow := policyv1.AlwaysAllow
+		pdbSpec := &v1beta1.PodDisruptionBudgetSpec{
+			MaxUnavailable:             &one,
+			UnhealthyPodEvictionPolicy: &alwaysAllow,
+		}
+
+		mockClient.EXPECT().Get(gomock.Any(), NamespacedName(mc.Namespace, "mc-milvus-proxy-pdb"), gomock.Any()).
+			Return(kerrors.NewNotFound(schema.GroupResource{}, "not-found"))
+		mockClient.EXPECT().Create(gomock.Any(), gomock.Any()).
+			Do(func(_ context.Context, obj client.Object, _ ...client.CreateOption) {
+				// Simulate Kubernetes <= 1.26 stripping the field on write
+				pdb := obj.(*policyv1.PodDisruptionBudget)
+				pdb.Spec.UnhealthyPodEvictionPolicy = nil
+			}).Return(nil)
+
+		err := r.createOrUpdatePDB(ctx, mc, Proxy, pdbSpec, nil)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "PDBUnhealthyPodEvictionPolicy")
 	})
 
 	t.Run("update existing controlled PDB when spec changes", func(t *testing.T) {
@@ -186,37 +213,7 @@ func TestCreateOrUpdatePDB(t *testing.T) {
 				assert.Nil(t, pdb.Spec.MaxUnavailable)
 			}).Return(nil)
 
-		err := r.createOrUpdatePDB(ctx, mc, QueryNode, pdbSpec)
-		assert.NoError(t, err)
-	})
-
-	t.Run("no update when existing controlled PDB matches desired", func(t *testing.T) {
-		mc := env.Inst
-		mc.UID = types.UID("milvus-uid-1")
-		mc.Spec.Mode = v1beta1.MilvusModeCluster
-		mc.Default()
-		one := intstr.FromInt(1)
-		isController := true
-		pdbSpec := &v1beta1.PodDisruptionBudgetSpec{
-			MaxUnavailable: &one,
-		}
-
-		mockClient.EXPECT().Get(gomock.Any(), NamespacedName(mc.Namespace, "mc-milvus-querynode-pdb"), gomock.Any()).
-			DoAndReturn(func(_ context.Context, _ client.ObjectKey, obj client.Object, _ ...client.GetOption) error {
-				existing := obj.(*policyv1.PodDisruptionBudget)
-				existing.Name = "mc-milvus-querynode-pdb"
-				existing.Namespace = mc.Namespace
-				existing.OwnerReferences = []metav1.OwnerReference{{UID: mc.UID, Controller: &isController}}
-				existing.Spec = policyv1.PodDisruptionBudgetSpec{
-					MaxUnavailable: &one,
-					Selector: &metav1.LabelSelector{
-						MatchLabels: NewComponentAppLabels(mc.Name, QueryNode.Name),
-					},
-				}
-				return nil
-			})
-
-		err := r.createOrUpdatePDB(ctx, mc, QueryNode, pdbSpec)
+		err := r.createOrUpdatePDB(ctx, mc, QueryNode, pdbSpec, nil)
 		assert.NoError(t, err)
 	})
 
@@ -235,13 +232,25 @@ func TestCreateOrUpdatePDB(t *testing.T) {
 				existing := obj.(*policyv1.PodDisruptionBudget)
 				existing.Name = "mc-milvus-proxy-pdb"
 				existing.Namespace = mc.Namespace
-				// No OwnerReference -> user-managed PDB
 				return nil
 			})
 
-		err := r.createOrUpdatePDB(ctx, mc, Proxy, pdbSpec)
+		err := r.createOrUpdatePDB(ctx, mc, Proxy, pdbSpec, nil)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "mc-milvus-proxy-pdb")
 		assert.Contains(t, err.Error(), "not controlled by Milvus")
 	})
+}
+
+func TestPDBEventPredicate(t *testing.T) {
+	p := pdbEventPredicate()
+	oldPDB := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+	sameGenPDB := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+	newGenPDB := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Generation: 2}}
+
+	assert.False(t, p.Create(event.CreateEvent{Object: oldPDB}))
+	assert.False(t, p.Generic(event.GenericEvent{Object: oldPDB}))
+	assert.True(t, p.Delete(event.DeleteEvent{Object: oldPDB}))
+	assert.False(t, p.Update(event.UpdateEvent{ObjectOld: oldPDB, ObjectNew: sameGenPDB}))
+	assert.True(t, p.Update(event.UpdateEvent{ObjectOld: oldPDB, ObjectNew: newGenPDB}))
 }

@@ -51,6 +51,24 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	t.Run("invalid empty PDB spec", func(t *testing.T) {
+		m := newClusterMilvus()
+		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{}
+		_, err := m.ValidateCreate()
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "exactly one of minAvailable or maxUnavailable must be specified")
+	})
+
+	t.Run("invalid PDB with only unhealthyPodEvictionPolicy", func(t *testing.T) {
+		m := newClusterMilvus()
+		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{
+			UnhealthyPodEvictionPolicy: policyVal(policyv1.AlwaysAllow),
+		}
+		_, err := m.ValidateCreate()
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "exactly one of minAvailable or maxUnavailable must be specified")
+	})
+
 	t.Run("invalid both minAvailable and maxUnavailable set", func(t *testing.T) {
 		m := newClusterMilvus()
 		m.Spec.Com.Proxy.PodDisruptionBudget = &PodDisruptionBudgetSpec{
@@ -59,7 +77,7 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 		}
 		_, err := m.ValidateCreate()
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "minAvailable and maxUnavailable cannot both be specified")
+		assert.Contains(t, err.Error(), "exactly one of minAvailable or maxUnavailable must be specified")
 	})
 
 	t.Run("invalid negative int", func(t *testing.T) {
@@ -96,6 +114,7 @@ func TestValidatePodDisruptionBudgets(t *testing.T) {
 
 func TestValidateTerminationGracePeriodSeconds(t *testing.T) {
 	int64Ptr := func(v int64) *int64 { return &v }
+	boolPtr := func(v bool) *bool { return &v }
 	newClusterMilvus := func() *Milvus {
 		m := &Milvus{}
 		m.Name = "test-milvus"
@@ -108,6 +127,38 @@ func TestValidateTerminationGracePeriodSeconds(t *testing.T) {
 		m := newClusterMilvus()
 		m.Spec.Com.TerminationGracePeriodSeconds = int64Ptr(120)
 		m.Spec.Com.QueryNode.TerminationGracePeriodSeconds = int64Ptr(0)
+		_, err := m.ValidateCreate()
+		assert.NoError(t, err)
+	})
+
+	t.Run("reject global value <= 30 when proxy inherits it with rolling update enabled", func(t *testing.T) {
+		m := newClusterMilvus()
+		m.Spec.Com.TerminationGracePeriodSeconds = int64Ptr(30)
+		_, err := m.ValidateCreate()
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "must be greater than 30")
+	})
+
+	t.Run("allow global value <= 30 when proxy overrides to > 30", func(t *testing.T) {
+		m := newClusterMilvus()
+		m.Spec.Com.TerminationGracePeriodSeconds = int64Ptr(10)
+		m.Spec.Com.Proxy.TerminationGracePeriodSeconds = int64Ptr(60)
+		_, err := m.ValidateCreate()
+		assert.NoError(t, err)
+	})
+
+	t.Run("reject proxy value <= 30 when rolling update enabled", func(t *testing.T) {
+		m := newClusterMilvus()
+		m.Spec.Com.Proxy.TerminationGracePeriodSeconds = int64Ptr(10)
+		_, err := m.ValidateCreate()
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "spec.components.proxy.terminationGracePeriodSeconds")
+	})
+
+	t.Run("allow proxy value <= 30 when rolling update disabled", func(t *testing.T) {
+		m := newClusterMilvus()
+		m.Spec.Com.EnableRollingUpdate = boolPtr(false)
+		m.Spec.Com.Proxy.TerminationGracePeriodSeconds = int64Ptr(10)
 		_, err := m.ValidateCreate()
 		assert.NoError(t, err)
 	})
