@@ -838,5 +838,19 @@ func TestMilvus_TerminationGracePeriodSeconds(t *testing.T) {
 		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
 		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
 		assert.Equal(t, int64(180), *template.Spec.TerminationGracePeriodSeconds)
+
+		// Removing component-level override falls back to global value even when forceUpdateAll is false
+		inst.Spec.Com.QueryNode.TerminationGracePeriodSeconds = nil
+		updater = newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), false)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(120), *template.Spec.TerminationGracePeriodSeconds)
+
+		// Removing global value as well restores oneMonthSeconds default even when forceUpdateAll is false
+		inst.Spec.Com.TerminationGracePeriodSeconds = nil
+		updater = newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), false)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(oneMonthSeconds), *template.Spec.TerminationGracePeriodSeconds)
 	})
 }

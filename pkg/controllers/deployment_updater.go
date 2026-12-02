@@ -325,6 +325,8 @@ func updateScheduleSpec(template *corev1.PodTemplateSpec, updater deploymentUpda
 	template.Spec.PriorityClassName = mergedComSpec.PriorityClassName
 	if mergedComSpec.TerminationGracePeriodSeconds != nil {
 		template.Spec.TerminationGracePeriodSeconds = int64Ptr(*mergedComSpec.TerminationGracePeriodSeconds)
+	} else if template.Spec.TerminationGracePeriodSeconds != nil {
+		template.Spec.TerminationGracePeriodSeconds = int64Ptr(int64(oneMonthSeconds))
 	}
 }
 
