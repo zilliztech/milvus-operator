@@ -2423,6 +2423,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -3240,6 +3244,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -4675,6 +4683,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -5614,6 +5626,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -6427,6 +6443,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -7257,6 +7277,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -8740,6 +8764,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -9582,6 +9610,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -11017,6 +11049,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -11889,6 +11925,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -12742,6 +12782,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string
@@ -14209,6 +14253,10 @@ spec:
                             - AlwaysAllow
                             type: string
                         type: object
+                        x-kubernetes-validations:
+                        - message: minAvailable and maxUnavailable cannot both be
+                            specified
+                          rule: '!(has(self.minAvailable) && has(self.maxUnavailable))'
                       podLabels:
                         additionalProperties:
                           type: string

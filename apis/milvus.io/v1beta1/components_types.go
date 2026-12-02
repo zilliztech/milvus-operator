@@ -324,6 +324,7 @@ type HPASpec struct {
 }
 
 // PodDisruptionBudgetSpec defines the PodDisruptionBudget configuration for a component
+// +kubebuilder:validation:XValidation:rule="!(has(self.minAvailable) && has(self.maxUnavailable))",message="minAvailable and maxUnavailable cannot both be specified"
 type PodDisruptionBudgetSpec struct {
 	// An eviction is allowed if at least "minAvailable" pods selected by
 	// the component selector will still be available after the eviction.
