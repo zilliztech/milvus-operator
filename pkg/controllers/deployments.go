@@ -663,6 +663,8 @@ func renderInitContainer(container *corev1.Container, toolImage string, security
 		toolVolumeMount,
 	}
 	updateConfigSecurityContext(container, securityContext)
+	// New defaults wait for creation or an otherwise-required rollout.
+	defaultAllowPrivilegeEscalation(container.SecurityContext)
 	container.Resources = resources
 	fillContainerDefaultValues(container)
 	return container
@@ -719,17 +721,40 @@ func updateConfigSecurityContext(container *corev1.Container, values v1beta1.Val
 	if _, specified := values.Data["runAsNonRoot"]; !specified && context.RunAsUser != nil && *context.RunAsUser == 0 {
 		context.RunAsNonRoot = boolPtr(false)
 	}
-	defaultAllowPrivilegeEscalation(context)
+	preserveAdmittedPrivilegeEscalation(context, container.SecurityContext)
 	container.SecurityContext = context
 }
 
-// Match admission defaults so omitted fields do not trigger repeated rollouts.
-// Preserve explicit values and privileged containers, which imply escalation.
-func defaultAllowPrivilegeEscalation(context *corev1.SecurityContext) {
+// Keep an admission-populated false without changing legacy unset templates.
+// Only preserve this field; removed settings elsewhere must still be cleared.
+func preserveAdmittedPrivilegeEscalation(context, previous *corev1.SecurityContext) {
 	if context != nil && context.AllowPrivilegeEscalation == nil &&
-		(context.Privileged == nil || !*context.Privileged) {
+		previous != nil && previous.AllowPrivilegeEscalation != nil && !*previous.AllowPrivilegeEscalation &&
+		!requiresPrivilegeEscalation(context) {
 		context.AllowPrivilegeEscalation = boolPtr(false)
 	}
+}
+
+// Apply the default only during a full render, preserving explicit values.
+func defaultAllowPrivilegeEscalation(context *corev1.SecurityContext) {
+	if context != nil && context.AllowPrivilegeEscalation == nil &&
+		!requiresPrivilegeEscalation(context) {
+		context.AllowPrivilegeEscalation = boolPtr(false)
+	}
+}
+
+func requiresPrivilegeEscalation(context *corev1.SecurityContext) bool {
+	if context.Privileged != nil && *context.Privileged {
+		return true
+	}
+	if context.Capabilities != nil {
+		for _, capability := range context.Capabilities.Add {
+			if capability == "SYS_ADMIN" || capability == "CAP_SYS_ADMIN" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var (

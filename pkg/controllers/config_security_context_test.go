@@ -179,6 +179,8 @@ func TestConfigSecurityContextRemovesExplicitPrivilegeEscalation(t *testing.T) {
 	updateConfigSecurityContext(container, v1beta1.Values{Data: map[string]interface{}{"allowPrivilegeEscalation": true}})
 	require.Equal(t, boolPtr(true), container.SecurityContext.AllowPrivilegeEscalation)
 	updateConfigSecurityContext(container, v1beta1.Values{})
+	require.Nil(t, container.SecurityContext.AllowPrivilegeEscalation)
+	renderInitContainer(container, "tools:test", v1beta1.Values{}, corev1.ResourceRequirements{})
 	require.Equal(t, boolPtr(false), container.SecurityContext.AllowPrivilegeEscalation)
 }
 
