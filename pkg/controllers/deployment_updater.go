@@ -512,6 +512,7 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 			container.SecurityContext = &corev1.SecurityContext{}
 		}
 		mergedComSpec.SecurityContext.MustAsObj(&container.SecurityContext)
+		defaultAllowPrivilegeEscalation(container.SecurityContext)
 	}
 }
 

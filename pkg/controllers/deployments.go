@@ -719,7 +719,17 @@ func updateConfigSecurityContext(container *corev1.Container, values v1beta1.Val
 	if _, specified := values.Data["runAsNonRoot"]; !specified && context.RunAsUser != nil && *context.RunAsUser == 0 {
 		context.RunAsNonRoot = boolPtr(false)
 	}
+	defaultAllowPrivilegeEscalation(context)
 	container.SecurityContext = context
+}
+
+// Match admission defaults so omitted fields do not trigger repeated rollouts.
+// Preserve explicit values and privileged containers, which imply escalation.
+func defaultAllowPrivilegeEscalation(context *corev1.SecurityContext) {
+	if context != nil && context.AllowPrivilegeEscalation == nil &&
+		(context.Privileged == nil || !*context.Privileged) {
+		context.AllowPrivilegeEscalation = boolPtr(false)
+	}
 }
 
 var (
