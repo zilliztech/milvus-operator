@@ -66,7 +66,11 @@ func TestConfigSecurityContextIsolation(t *testing.T) {
 	assert.Nil(t, first.SecurityContext.Capabilities)
 	assert.Nil(t, first.SecurityContext.SeccompProfile)
 	renderInitContainer(first, "tools:test", v1beta1.Values{}, corev1.ResourceRequirements{})
-	assert.Equal(t, second.SecurityContext, first.SecurityContext)
+	// Only an observed false is retained; other removed fields reset to defaults.
+	expected := second.SecurityContext.DeepCopy()
+	expected.AllowPrivilegeEscalation = boolPtr(false)
+	assert.Equal(t, expected, first.SecurityContext)
+	assert.Nil(t, second.SecurityContext.AllowPrivilegeEscalation)
 	assert.NotSame(t, second.SecurityContext, first.SecurityContext)
 }
 
@@ -83,7 +87,7 @@ func TestConfigSecurityContextWithoutImageUpdate(t *testing.T) {
 	updateInitContainers(template, updater)
 	require.Len(t, template.Spec.InitContainers, 1)
 	assert.Equal(t, int64(3000), *template.Spec.InitContainers[0].SecurityContext.RunAsUser)
-	assert.Equal(t, boolPtr(false), template.Spec.InitContainers[0].SecurityContext.AllowPrivilegeEscalation)
+	assert.Nil(t, template.Spec.InitContainers[0].SecurityContext.AllowPrivilegeEscalation)
 	template.Spec.InitContainers[0].Image = "tools:retained"
 	updater.Spec.Com.Standalone.SecurityContext = v1beta1.Values{}
 	updateInitContainers(template, updater)
@@ -181,7 +185,7 @@ func TestConfigSecurityContextRemovesExplicitPrivilegeEscalation(t *testing.T) {
 	updateConfigSecurityContext(container, v1beta1.Values{})
 	require.Nil(t, container.SecurityContext.AllowPrivilegeEscalation)
 	renderInitContainer(container, "tools:test", v1beta1.Values{}, corev1.ResourceRequirements{})
-	require.Equal(t, boolPtr(false), container.SecurityContext.AllowPrivilegeEscalation)
+	require.Nil(t, container.SecurityContext.AllowPrivilegeEscalation)
 }
 
 func TestNonRootDataDirectory(t *testing.T) {

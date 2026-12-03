@@ -663,8 +663,6 @@ func renderInitContainer(container *corev1.Container, toolImage string, security
 		toolVolumeMount,
 	}
 	updateConfigSecurityContext(container, securityContext)
-	// New defaults wait for creation or an otherwise-required rollout.
-	defaultAllowPrivilegeEscalation(container.SecurityContext)
 	container.Resources = resources
 	fillContainerDefaultValues(container)
 	return container
@@ -721,25 +719,25 @@ func updateConfigSecurityContext(container *corev1.Container, values v1beta1.Val
 	if _, specified := values.Data["runAsNonRoot"]; !specified && context.RunAsUser != nil && *context.RunAsUser == 0 {
 		context.RunAsNonRoot = boolPtr(false)
 	}
-	preserveAdmittedPrivilegeEscalation(context, container.SecurityContext)
+	reconcileAllowPrivilegeEscalation(context, container.SecurityContext, values)
 	container.SecurityContext = context
 }
 
-// Keep an admission-populated false without changing legacy unset templates.
-// Only preserve this field; removed settings elsewhere must still be cleared.
-func preserveAdmittedPrivilegeEscalation(context, previous *corev1.SecurityContext) {
-	if context != nil && context.AllowPrivilegeEscalation == nil &&
-		previous != nil && previous.AllowPrivilegeEscalation != nil && !*previous.AllowPrivilegeEscalation &&
-		!requiresPrivilegeEscalation(context) {
-		context.AllowPrivilegeEscalation = boolPtr(false)
+// Honor explicit CR values. Otherwise retain an observed false when compatible,
+// without introducing a new default on containers that leave the field unset.
+func reconcileAllowPrivilegeEscalation(desired, previous *corev1.SecurityContext, values v1beta1.Values) {
+	if desired == nil || values.Data["allowPrivilegeEscalation"] != nil {
+		return
 	}
-}
-
-// Apply the default only during a full render, preserving explicit values.
-func defaultAllowPrivilegeEscalation(context *corev1.SecurityContext) {
-	if context != nil && context.AllowPrivilegeEscalation == nil &&
-		!requiresPrivilegeEscalation(context) {
-		context.AllowPrivilegeEscalation = boolPtr(false)
+	if requiresPrivilegeEscalation(desired) {
+		if desired.AllowPrivilegeEscalation != nil && !*desired.AllowPrivilegeEscalation {
+			desired.AllowPrivilegeEscalation = nil
+		}
+		return
+	}
+	if desired.AllowPrivilegeEscalation == nil &&
+		previous != nil && previous.AllowPrivilegeEscalation != nil && !*previous.AllowPrivilegeEscalation {
+		desired.AllowPrivilegeEscalation = boolPtr(false)
 	}
 }
 

@@ -513,7 +513,7 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 			container.SecurityContext = &corev1.SecurityContext{}
 		}
 		mergedComSpec.SecurityContext.MustAsObj(&container.SecurityContext)
-		preserveAdmittedPrivilegeEscalation(container.SecurityContext, previousContext)
+		reconcileAllowPrivilegeEscalation(container.SecurityContext, previousContext, mergedComSpec.SecurityContext)
 	}
 }
 
