@@ -39,6 +39,10 @@ const (
 	// component group-id label, which identifies blue/green rollout slots.
 	DeploymentGroupLabel                 = MilvusIO + "deployment-group"
 	OldAnnotationCurrentQueryNodeGroupID = MilvusIO + "current-querynode-group-id"
+	// TerminationGracePeriodManagedAnnotation marks pod templates whose
+	// terminationGracePeriodSeconds was explicitly set via the Milvus CR, so
+	// removing the field restores the default without rolling untouched legacy workloads.
+	TerminationGracePeriodManagedAnnotation = MilvusIO + "termination-grace-period-managed"
 )
 
 // +kubebuilder:object:generate=false

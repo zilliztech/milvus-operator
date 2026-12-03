@@ -799,3 +799,74 @@ func TestMilvusDeploymentUpdater_StorageSecretMigration(t *testing.T) {
 		})
 	}
 }
+
+func TestMilvus_TerminationGracePeriodSeconds(t *testing.T) {
+	env := newTestEnv(t)
+	defer env.checkMocks()
+
+	t.Run("defaults to oneMonthSeconds when unset", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Default()
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(oneMonthSeconds), *template.Spec.TerminationGracePeriodSeconds)
+	})
+
+	t.Run("global terminationGracePeriodSeconds overrides default", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Spec.Com.TerminationGracePeriodSeconds = int64Ptr(120)
+		inst.Default()
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(120), *template.Spec.TerminationGracePeriodSeconds)
+	})
+
+	t.Run("component terminationGracePeriodSeconds overrides global", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Spec.Com.TerminationGracePeriodSeconds = int64Ptr(120)
+		inst.Default()
+		inst.Spec.Com.QueryNode.TerminationGracePeriodSeconds = int64Ptr(180)
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(180), *template.Spec.TerminationGracePeriodSeconds)
+
+		// Removing component-level override falls back to global value even when forceUpdateAll is false
+		inst.Spec.Com.QueryNode.TerminationGracePeriodSeconds = nil
+		updater = newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), false)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(120), *template.Spec.TerminationGracePeriodSeconds)
+
+		// Removing global value as well restores oneMonthSeconds default even when forceUpdateAll is false
+		inst.Spec.Com.TerminationGracePeriodSeconds = nil
+		updater = newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), false)
+		assert.NotNil(t, template.Spec.TerminationGracePeriodSeconds)
+		assert.Equal(t, int64(oneMonthSeconds), *template.Spec.TerminationGracePeriodSeconds)
+		assert.NotContains(t, template.Annotations, v1beta1.TerminationGracePeriodManagedAnnotation)
+	})
+
+	t.Run("legacy template without managed annotation is not rolled when field is unset", func(t *testing.T) {
+		inst := env.Inst.DeepCopy()
+		inst.Spec.Mode = v1beta1.MilvusModeCluster
+		inst.Default()
+		updater := newMilvusDeploymentUpdater(*inst, env.Reconciler.Scheme, QueryNode)
+		template := &corev1.PodTemplateSpec{}
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), true)
+		// Simulate a legacy cluster whose Deployment has a pre-existing 30s grace period
+		template.Spec.TerminationGracePeriodSeconds = int64Ptr(30)
+		delete(template.Annotations, v1beta1.TerminationGracePeriodManagedAnnotation)
+
+		updatePodTemplate(updater, template, NewComponentAppLabels(inst.Name, QueryNode.Name), false)
+		assert.Equal(t, int64(30), *template.Spec.TerminationGracePeriodSeconds)
+	})
+}

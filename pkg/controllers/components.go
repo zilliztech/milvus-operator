@@ -366,6 +366,23 @@ func (c MilvusComponent) GetHPAName(instanceName string) string {
 	return fmt.Sprintf("%s-milvus-%s-hpa", instanceName, c.Name)
 }
 
+// GetPDBSpec returns the decoded PodDisruptionBudget spec for the component
+func (c MilvusComponent) GetPDBSpec(spec v1beta1.MilvusSpec) (*v1beta1.PodDisruptionBudgetSpec, error) {
+	componentField := reflect.ValueOf(spec.Com).FieldByName(c.FieldName)
+	if componentField.IsNil() {
+		return nil, nil
+	}
+	pdbRaw, _ := componentField.Elem().
+		FieldByName("Component").
+		FieldByName("PodDisruptionBudget").Interface().(*v1beta1.Values)
+	return v1beta1.ParsePodDisruptionBudget(pdbRaw)
+}
+
+// GetPDBName returns the name of the PodDisruptionBudget for the component
+func (c MilvusComponent) GetPDBName(instanceName string) string {
+	return fmt.Sprintf("%s-milvus-%s-pdb", instanceName, c.Name)
+}
+
 // GetReplicas returns the replicas for the component
 func (c MilvusComponent) SetReplicas(spec v1beta1.MilvusSpec, replicas *int32) error {
 	componentField := reflect.ValueOf(spec.Com).FieldByName(c.FieldName)
@@ -916,6 +933,12 @@ func MergeComponentSpec(src, dst ComponentSpec) ComponentSpec {
 	}
 
 	dst.RollingUpdate = v1beta1.MergeRollingUpdate(dst.RollingUpdate, src.RollingUpdate)
+
+	if src.TerminationGracePeriodSeconds != nil {
+		v := *src.TerminationGracePeriodSeconds
+		dst.TerminationGracePeriodSeconds = &v
+	}
+
 	return dst
 }
 

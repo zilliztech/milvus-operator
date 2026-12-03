@@ -38,6 +38,13 @@ type MilvusSpec struct {
 	// +kubebuilder:validation:Optional
 	Replicas *int32 `json:"replicas,omitempty"`
 
+	// PodDisruptionBudget defines the PodDisruptionBudget configuration for standalone Milvus.
+	// Uses Values to keep the generated CRD within Kubernetes' 262144-byte annotation limit.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +nullable
+	PodDisruptionBudget *v1beta1.Values `json:"podDisruptionBudget,omitempty"`
+
 	// +kubebuilder:validation:Optional
 	Persistence v1beta1.Persistence `json:"persistence,omitempty"`
 

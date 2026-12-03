@@ -652,6 +652,10 @@ func (in *MilvusSpec) DeepCopyInto(out *MilvusSpec) {
 		*out = new(int32)
 		**out = **in
 	}
+	if in.PodDisruptionBudget != nil {
+		in, out := &in.PodDisruptionBudget, &out.PodDisruptionBudget
+		*out = (*in).DeepCopy()
+	}
 	in.Persistence.DeepCopyInto(&out.Persistence)
 	if in.Ingress != nil {
 		in, out := &in.Ingress, &out.Ingress

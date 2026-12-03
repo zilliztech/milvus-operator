@@ -4,6 +4,8 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
+	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
 type ComponentType string
@@ -152,6 +154,12 @@ type ComponentSpec struct {
 	// +kubebuilder:validation:Optional
 	// +nullable
 	RollingUpdate *appsv1.RollingUpdateDeployment `json:"rollingUpdate,omitempty"`
+
+	// TerminationGracePeriodSeconds overrides the pod termination grace period in seconds.
+	// When unset, the operator keeps its default rolling-update grace period.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:Minimum=0
+	TerminationGracePeriodSeconds *int64 `json:"terminationGracePeriodSeconds,omitempty"`
 }
 
 // Probes is the actual struct for the Probes field in ComponentSpec
@@ -315,6 +323,35 @@ type HPASpec struct {
 	Behavior Values `json:"behavior,omitempty"`
 }
 
+// PodDisruptionBudgetSpec is the typed struct for the PodDisruptionBudget field in Component.
+type PodDisruptionBudgetSpec struct {
+	// An eviction is allowed if at least "minAvailable" pods selected by
+	// the component selector will still be available after the eviction.
+	// Mutually exclusive with MaxUnavailable.
+	MinAvailable *intstr.IntOrString `json:"minAvailable,omitempty"`
+
+	// An eviction is allowed if at most "maxUnavailable" pods selected by
+	// the component selector are unavailable after the eviction.
+	// Mutually exclusive with MinAvailable.
+	MaxUnavailable *intstr.IntOrString `json:"maxUnavailable,omitempty"`
+
+	// UnhealthyPodEvictionPolicy defines the criteria for when unhealthy pods
+	// should be considered for eviction. Supported values are IfHealthyBudget and AlwaysAllow.
+	UnhealthyPodEvictionPolicy *policyv1.UnhealthyPodEvictionPolicyType `json:"unhealthyPodEvictionPolicy,omitempty"`
+}
+
+// ParsePodDisruptionBudget decodes a Values-encoded PodDisruptionBudget into a typed spec.
+func ParsePodDisruptionBudget(v *Values) (*PodDisruptionBudgetSpec, error) {
+	if v == nil {
+		return nil, nil
+	}
+	spec := &PodDisruptionBudgetSpec{}
+	if err := v.AsObject(spec); err != nil {
+		return nil, err
+	}
+	return spec, nil
+}
+
 type Component struct {
 	ComponentSpec `json:",inline"`
 
@@ -326,6 +363,14 @@ type Component struct {
 	// HPA defines the Horizontal Pod Autoscaler configuration
 	// +kubebuilder:validation:Optional
 	HPA *HPASpec `json:"hpa,omitempty"`
+
+	// PodDisruptionBudget defines the PodDisruptionBudget configuration for this component.
+	// Structure is PodDisruptionBudgetSpec (minAvailable, maxUnavailable, unhealthyPodEvictionPolicy).
+	// Uses Values to keep the generated CRD within Kubernetes' 262144-byte annotation limit.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +nullable
+	PodDisruptionBudget *Values `json:"podDisruptionBudget,omitempty"`
 
 	// SideCars is same as []corev1.Container, we use a Values here to avoid the CRD become too large
 	// +kubebuilder:validation:Optional

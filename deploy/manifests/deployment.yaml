@@ -1074,6 +1074,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -1150,6 +1154,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -1869,6 +1877,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -1945,6 +1957,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -3282,6 +3298,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -3368,6 +3388,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -4199,6 +4223,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -4275,6 +4303,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -4990,6 +5022,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -5076,6 +5112,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -5798,6 +5838,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -5874,6 +5918,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -7259,6 +7307,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -7364,6 +7416,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -8079,6 +8135,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -8155,6 +8215,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -9492,6 +9556,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -9578,6 +9646,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -10342,6 +10414,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -10418,6 +10494,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -11173,6 +11253,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -11278,6 +11362,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -12618,6 +12706,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -12694,6 +12786,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -12833,6 +12929,10 @@ spec:
                     - string
                     - integer
                     type: string
+                  terminationGracePeriodSeconds:
+                    format: int64
+                    minimum: 0
+                    type: integer
                   tolerations:
                     items:
                       properties:
@@ -14388,6 +14488,10 @@ spec:
                 additionalProperties:
                   type: string
                 type: object
+              podDisruptionBudget:
+                nullable: true
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
               podLabels:
                 additionalProperties:
                   type: string
@@ -14479,6 +14583,10 @@ spec:
                 - NodePort
                 - LoadBalancer
                 type: string
+              terminationGracePeriodSeconds:
+                format: int64
+                minimum: 0
+                type: integer
               tolerations:
                 items:
                   properties:
@@ -15878,6 +15986,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -15954,6 +16066,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -16673,6 +16789,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -16749,6 +16869,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -18086,6 +18210,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -18172,6 +18300,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -19003,6 +19135,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -19079,6 +19215,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -19794,6 +19934,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -19880,6 +20024,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -20602,6 +20750,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -20678,6 +20830,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -22063,6 +22219,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -22168,6 +22328,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -22883,6 +23047,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -22959,6 +23127,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -24296,6 +24468,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -24382,6 +24558,10 @@ spec:
                             type: array
                             x-kubernetes-preserve-unknown-fields: true
                         type: object
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -25146,6 +25326,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -25222,6 +25406,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -25977,6 +26165,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -26082,6 +26274,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -27422,6 +27618,10 @@ spec:
                         additionalProperties:
                           type: string
                         type: object
+                      podDisruptionBudget:
+                        nullable: true
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
                       podLabels:
                         additionalProperties:
                           type: string
@@ -27498,6 +27698,10 @@ spec:
                           type: object
                         type: array
                         x-kubernetes-preserve-unknown-fields: true
+                      terminationGracePeriodSeconds:
+                        format: int64
+                        minimum: 0
+                        type: integer
                       tolerations:
                         items:
                           properties:
@@ -27637,6 +27841,10 @@ spec:
                     - string
                     - integer
                     type: string
+                  terminationGracePeriodSeconds:
+                    format: int64
+                    minimum: 0
+                    type: integer
                   tolerations:
                     items:
                       properties:
