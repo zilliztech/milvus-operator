@@ -58,6 +58,33 @@ func TestReconcileV1HPA(t *testing.T) {
 	require.NoError(t, reconcile())
 	require.NoError(t, r.Get(env.ctx, key, hpa))
 
+	advancedBehavior := v1beta1.Values{Data: map[string]interface{}{"scaleDown": map[string]interface{}{"stabilizationWindowSeconds": 30}}}
+	mc.Spec.Com.QueryNode.HPA.Behavior = advancedBehavior
+	_, err = r.hpaAPIVersion(mc)
+	require.ErrorContains(t, err, "HPA behavior requires autoscaling/v2")
+	v1beta1.Labels().SetComponentRolling(&mc, QueryNode.Name, true)
+	version, err = r.hpaAPIVersion(mc)
+	require.NoError(t, err)
+	require.Equal(t, v1, version)
+	require.NoError(t, reconcile())
+	require.True(t, kerrors.IsNotFound(r.Get(env.ctx, key, hpa)))
+	v1beta1.Labels().SetComponentRolling(&mc, QueryNode.Name, false)
+	_, err = r.hpaAPIVersion(mc)
+	require.ErrorContains(t, err, "HPA behavior requires autoscaling/v2")
+	mc.Spec.Com.QueryNode.HPA.Behavior = v1beta1.Values{}
+	require.NoError(t, reconcile())
+	mc.Spec.Com.QueryNode.HPA.Behavior = advancedBehavior
+	mc.Annotations = map[string]string{upgradeStoppingAnnotation: v1beta1.TrueStr}
+	version, err = r.hpaAPIVersion(mc)
+	require.NoError(t, err)
+	require.Equal(t, v1, version)
+	require.NoError(t, reconcile())
+	require.True(t, kerrors.IsNotFound(r.Get(env.ctx, key, hpa)))
+	delete(mc.Annotations, upgradeStoppingAnnotation)
+	mc.Spec.Com.QueryNode.HPA.Behavior = v1beta1.Values{}
+	require.NoError(t, reconcile())
+	require.NoError(t, r.Get(env.ctx, key, hpa))
+
 	hpa.OwnerReferences = nil
 	require.NoError(t, r.Update(env.ctx, hpa))
 	require.ErrorContains(t, reconcile(), "already exists and is not controlled by Milvus")

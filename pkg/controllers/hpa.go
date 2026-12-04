@@ -32,6 +32,11 @@ func (r *MilvusReconciler) hpaAPIVersion(mc v1beta1.Milvus) (schema.GroupVersion
 	if err != nil && !meta.IsNoMatchError(err) {
 		return schema.GroupVersion{}, errors.Wrap(err, "discover autoscaling/v1 HorizontalPodAutoscaler API")
 	}
+	// Upgrade stop only deletes an existing HPA. It does not need to render
+	// the configured scaling policy using the fallback API.
+	if err == nil && isUpgradeStopping(mc) {
+		return v1, nil
+	}
 	for _, component := range GetComponentsBySpec(mc.Spec) {
 		hpaSpec := component.GetHPASpec(mc.Spec)
 		if hpaSpec == nil {
@@ -39,6 +44,10 @@ func (r *MilvusReconciler) hpaAPIVersion(mc v1beta1.Milvus) (schema.GroupVersion
 		}
 		if err != nil {
 			return schema.GroupVersion{}, errors.Wrapf(err, "component %s configures native HPA, which requires autoscaling/v2 or autoscaling/v1", component.Name)
+		}
+		// An in-progress rollout only suspends HPA for this component.
+		if usesTwoDeployHPA(mc, component) && v1beta1.Labels().IsComponentRolling(mc, component.Name) {
+			continue
 		}
 		if _, err := hpaV1CPUTarget(hpaSpec); err != nil {
 			return schema.GroupVersion{}, errors.Wrapf(err, "component %s configures native HPA on a cluster serving only autoscaling/v1", component.Name)
@@ -74,11 +83,15 @@ func (r *MilvusReconciler) reconcileComponentHPA(ctx context.Context, mc v1beta1
 	}
 
 	// Special handling for QueryNode with 2-deployment mode or RollingModeV3
-	if component == QueryNode || mc.Spec.Com.RollingMode == v1beta1.RollingModeV3 {
+	if usesTwoDeployHPA(mc, component) {
 		return r.reconcileTwoDeployHPA(ctx, mc, component, hpaSpec, version)
 	}
 
 	return r.reconcileStandardHPA(ctx, mc, component, hpaSpec, version)
+}
+
+func usesTwoDeployHPA(mc v1beta1.Milvus, component MilvusComponent) bool {
+	return component == QueryNode || mc.Spec.Com.RollingMode == v1beta1.RollingModeV3
 }
 
 // reconcileStandardHPA handles HPA for components with single deployment mode
@@ -134,7 +147,8 @@ func (r *MilvusReconciler) deleteHPAIfExists(ctx context.Context, mc v1beta1.Mil
 	}
 
 	ctrl.LoggerFrom(ctx).Info("Deleting HPA", "name", hpaName)
-	if err := r.Delete(ctx, hpa); err != nil {
+	uid, resourceVersion := hpa.GetUID(), hpa.GetResourceVersion()
+	if err := r.Delete(ctx, hpa, client.Preconditions{UID: &uid, ResourceVersion: &resourceVersion}); err != nil && !kerrors.IsNotFound(err) {
 		return errors.Wrap(err, "delete HPA")
 	}
 	return nil
@@ -142,21 +156,23 @@ func (r *MilvusReconciler) deleteHPAIfExists(ctx context.Context, mc v1beta1.Mil
 
 // createOrUpdateHPA creates or updates the HPA for the component
 func (r *MilvusReconciler) createOrUpdateHPA(ctx context.Context, mc v1beta1.Milvus, component MilvusComponent, hpaSpec *v1beta1.HPASpec, deploymentName string, version schema.GroupVersion) error {
-	hpaName := component.GetHPAName(mc.Name)
-	logger := ctrl.LoggerFrom(ctx)
-
-	// Build the desired HPA
-	desiredHPA, err := r.buildHPA(ctx, mc, component, hpaSpec, deploymentName)
-	if err != nil {
-		return errors.Wrap(err, "build HPA")
-	}
-
 	if version == autoscalingv1.SchemeGroupVersion {
 		cpuTarget, err := hpaV1CPUTarget(hpaSpec)
 		if err != nil {
 			return err
 		}
-		return r.createOrUpdateV1HPA(ctx, mc, desiredHPA, cpuTarget)
+		desired, err := r.newHPA(mc, component, hpaSpec, deploymentName)
+		if err != nil {
+			return errors.Wrap(err, "build HPA")
+		}
+		return r.createOrUpdateV1HPA(ctx, mc, desired, cpuTarget)
+	}
+
+	hpaName := component.GetHPAName(mc.Name)
+	logger := ctrl.LoggerFrom(ctx)
+	desiredHPA, err := r.buildHPA(ctx, mc, component, hpaSpec, deploymentName)
+	if err != nil {
+		return errors.Wrap(err, "build HPA")
 	}
 
 	// Check if HPA already exists
@@ -181,8 +197,8 @@ func (r *MilvusReconciler) createOrUpdateHPA(ctx context.Context, mc v1beta1.Mil
 	return nil
 }
 
-// buildHPA constructs the HPA resource from the spec
-func (r *MilvusReconciler) buildHPA(ctx context.Context, mc v1beta1.Milvus, component MilvusComponent, hpaSpec *v1beta1.HPASpec, deploymentName string) (*autoscalingv2.HorizontalPodAutoscaler, error) {
+// newHPA builds the common metadata, target, and replica limits for both APIs.
+func (r *MilvusReconciler) newHPA(mc v1beta1.Milvus, component MilvusComponent, hpaSpec *v1beta1.HPASpec, deploymentName string) (*autoscalingv2.HorizontalPodAutoscaler, error) {
 	minReplicas := int32(1)
 	if hpaSpec.MinReplicas != nil {
 		minReplicas = *hpaSpec.MinReplicas
@@ -208,6 +224,16 @@ func (r *MilvusReconciler) buildHPA(ctx context.Context, mc v1beta1.Milvus, comp
 	// Set owner reference
 	if err := ctrl.SetControllerReference(&mc, hpa, r.Scheme); err != nil {
 		return nil, errors.Wrap(err, "set controller reference for HPA")
+	}
+
+	return hpa, nil
+}
+
+// buildHPA constructs the HPA resource from the spec
+func (r *MilvusReconciler) buildHPA(ctx context.Context, mc v1beta1.Milvus, component MilvusComponent, hpaSpec *v1beta1.HPASpec, deploymentName string) (*autoscalingv2.HorizontalPodAutoscaler, error) {
+	hpa, err := r.newHPA(mc, component, hpaSpec, deploymentName)
+	if err != nil {
+		return nil, err
 	}
 
 	// Convert metrics from Values to autoscaling metrics

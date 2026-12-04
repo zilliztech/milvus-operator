@@ -229,7 +229,7 @@ func TestDeleteHPAIfExists(t *testing.T) {
 					},
 				}
 			})
-		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any())
+		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any(), gomock.Any())
 
 		err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
@@ -258,31 +258,27 @@ func TestDeleteHPAIfExists(t *testing.T) {
 		assert.Contains(t, err.Error(), "get HPA")
 	})
 
-	t.Run("Delete error - return error", func(t *testing.T) {
-		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
-			Do(func(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) {
-				hpa := obj.(*autoscalingv2.HorizontalPodAutoscaler)
-				hpa.Name = key.Name
-				hpa.Namespace = key.Namespace
-				// Set owner reference to this Milvus instance
-				trueVal := true
-				hpa.OwnerReferences = []metav1.OwnerReference{
-					{
-						APIVersion:         "milvus.io/v1beta1",
-						Kind:               "Milvus",
-						Name:               mc.Name,
-						UID:                mc.UID,
-						Controller:         &trueVal,
-						BlockOwnerDeletion: &trueVal,
-					},
-				}
-			})
-		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any()).Return(errHPATest)
+	for _, test := range []struct {
+		name string
+		err  error
+	}{
+		{name: "Object replaced after ownership check", err: kerrors.NewConflict(schema.GroupResource{Group: "autoscaling", Resource: "horizontalpodautoscalers"}, "hpa", errHPATest)},
+		{name: "Object removed before delete", err: kerrors.NewNotFound(schema.GroupResource{Group: "autoscaling", Resource: "horizontalpodautoscalers"}, "hpa")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			obj := &autoscalingv2.HorizontalPodAutoscaler{ObjectMeta: metav1.ObjectMeta{UID: "checked-hpa", ResourceVersion: "42", OwnerReferences: []metav1.OwnerReference{{UID: mc.UID, Controller: boolPtr(true)}}}}
+			mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).SetArg(2, *obj)
+			mockClient.EXPECT().Delete(gomock.Any(), obj, client.Preconditions{UID: &obj.UID, ResourceVersion: &obj.ResourceVersion}).Return(test.err)
 
-		err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
-		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "delete HPA")
-	})
+			err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
+			if kerrors.IsNotFound(test.err) {
+				assert.NoError(t, err)
+			} else {
+				assert.ErrorIs(t, err, test.err)
+				assert.ErrorContains(t, err, "delete HPA")
+			}
+		})
+	}
 }
 
 func TestBuildHPA(t *testing.T) {
