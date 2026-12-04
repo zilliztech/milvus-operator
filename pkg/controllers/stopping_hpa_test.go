@@ -85,12 +85,12 @@ func TestZeroReplicaHPAStatusLifecycle(t *testing.T) {
 			key := client.ObjectKey{Namespace: mc.Namespace, Name: MilvusStandalone.GetHPAName(mc.Name)}
 			require.NoError(t, syncer.checkDependencyConditions(env.ctx, &mc))
 			require.True(t, IsDependencyReady(mc.Status.Conditions), "initial HPA bootstrap must reach workload reconciliation")
-			require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc))
+			require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc, autoscalingv2.SchemeGroupVersion))
 			require.NoError(t, cli.Get(env.ctx, key, &autoscalingv2.HorizontalPodAutoscaler{}))
 			upgrade := &v1beta1.MilvusUpgrade{}
 			recordOldInfo(env.ctx, cli, upgrade, &mc)
 			require.NoError(t, stopMilvus(env.ctx, cli, upgrade, &mc))
-			require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc))
+			require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc, autoscalingv2.SchemeGroupVersion))
 			require.NoError(t, syncer.checkDependencyConditions(env.ctx, &mc))
 			require.False(t, IsDependencyReady(mc.Status.Conditions), "upgrade stop must still suppress dependency checks")
 			hpas := &autoscalingv2.HorizontalPodAutoscalerList{}
@@ -106,7 +106,7 @@ func TestZeroReplicaHPAStatusLifecycle(t *testing.T) {
 			require.Equal(t, int32(0), *mc.Spec.Com.Standalone.Replicas)
 			require.NoError(t, syncer.checkDependencyConditions(env.ctx, &mc))
 			require.True(t, IsDependencyReady(mc.Status.Conditions), "restore must reopen the ReconcileMilvus dependency gate")
-			require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc))
+			require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc, autoscalingv2.SchemeGroupVersion))
 			require.NoError(t, cli.Get(env.ctx, key, &autoscalingv2.HorizontalPodAutoscaler{}))
 			mc.Generation = mc.Status.ObservedGeneration + 1
 			biz := &DeployControllerBizImpl{component: MilvusStandalone}
@@ -134,12 +134,12 @@ func TestUpgradeStopAfterDependencyConditionsCleared(t *testing.T) {
 		Labels:          NewComponentAppLabels(mc.Name, StandaloneName),
 		OwnerReferences: []metav1.OwnerReference{{APIVersion: v1beta1.GroupVersion.String(), Kind: "Milvus", Name: mc.Name, UID: mc.UID, Controller: &yes}},
 	}, Spec: appsv1.DeploymentSpec{Replicas: int32Ptr(2)}}
-	cli := fake.NewClientBuilder().WithScheme(env.Reconciler.Scheme).WithObjects(&mc, deploy).Build()
+	cli := fake.NewClientBuilder().WithScheme(env.Reconciler.Scheme).WithRESTMapper(newHPARESTMapper(autoscalingv2.SchemeGroupVersion)).WithObjects(&mc, deploy).Build()
 	env.Reconciler.Client = cli
 	previous := defaultGroupRunner
 	defaultGroupRunner = &ParallelGroupRunner{}
 	t.Cleanup(func() { defaultGroupRunner = previous })
-	require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc))
+	require.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc, autoscalingv2.SchemeGroupVersion))
 	require.NoError(t, stopMilvus(env.ctx, cli, &v1beta1.MilvusUpgrade{}, &mc))
 	syncer := &MilvusStatusSyncer{Client: cli}
 	require.NoError(t, syncer.checkDependencyConditions(env.ctx, &mc))

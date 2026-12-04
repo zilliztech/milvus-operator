@@ -61,20 +61,28 @@ func (r *MilvusReconciler) ReconcileMilvus(ctx context.Context, mc v1beta1.Milvu
 		return nil
 	}
 
+	hpaVersion, err := r.hpaAPIVersion(mc)
+	if err != nil {
+		return err
+	}
+
 	if err := r.ReconcileConfigMaps(ctx, mc); err != nil {
 		return fmt.Errorf("configmap: %w", err)
 	}
 
-	comReconcilers := []Func{
-		r.ReconcilePVCs,
-		r.ReconcileDeployments,
-		r.ReconcileHPAs,
+	comReconcilers := []Func{r.ReconcilePVCs, r.ReconcileDeployments}
+	if !hpaVersion.Empty() {
+		comReconcilers = append(comReconcilers, func(ctx context.Context, mc v1beta1.Milvus) error {
+			return r.ReconcileHPAs(ctx, mc, hpaVersion)
+		})
+	}
+	comReconcilers = append(comReconcilers,
 		r.ReconcilePDBs,
 		r.ReconcileServices,
 		r.ReconcileIngress,
 		r.ReconcilePodMonitor,
-	}
-	err := defaultGroupRunner.Run(comReconcilers, ctx, mc)
+	)
+	err = defaultGroupRunner.Run(comReconcilers, ctx, mc)
 	return errors.Wrap(err, "reconcile milvus")
 }
 

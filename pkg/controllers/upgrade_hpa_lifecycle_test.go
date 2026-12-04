@@ -37,7 +37,7 @@ func TestUpgradeHPALifecycle(t *testing.T) {
 			require.NoError(t, appsv1.AddToScheme(env.Reconciler.Scheme))
 			cli := fake.NewClientBuilder().WithScheme(env.Reconciler.Scheme).WithObjects(&mc).Build()
 			env.Reconciler.Client = cli
-			require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, QueryNode))
+			require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, QueryNode, autoscalingv2.SchemeGroupVersion))
 			key := client.ObjectKey{Namespace: mc.Namespace, Name: QueryNode.GetHPAName(mc.Name)}
 			require.NoError(t, cli.Get(env.ctx, key, &autoscalingv2.HorizontalPodAutoscaler{}))
 			require.NoError(t, stopMilvus(env.ctx, cli, upgrade, &mc))
@@ -45,7 +45,7 @@ func TestUpgradeHPALifecycle(t *testing.T) {
 			require.True(t, isMilvusStopping(env.ctx, cli, &mc))
 			// Stop and HPA reconciliation are repeatable while metadata is upgraded.
 			for i := 0; i < 2; i++ {
-				require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, QueryNode))
+				require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, QueryNode, autoscalingv2.SchemeGroupVersion))
 				require.True(t, kerrors.IsNotFound(cli.Get(env.ctx, key, &autoscalingv2.HorizontalPodAutoscaler{})))
 			}
 			deployment := &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Replicas: int32Ptr(3)}}
@@ -64,7 +64,7 @@ func TestUpgradeHPALifecycle(t *testing.T) {
 			}
 			require.False(t, isUpgradeStopping(mc))
 			require.Equal(t, originalHPA, mc.Spec.Com.QueryNode.HPA)
-			require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, QueryNode))
+			require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, QueryNode, autoscalingv2.SchemeGroupVersion))
 			restored := &autoscalingv2.HorizontalPodAutoscaler{}
 			require.NoError(t, cli.Get(env.ctx, key, restored))
 			require.Equal(t, int32(2), *restored.Spec.MinReplicas)
@@ -100,6 +100,6 @@ func TestUpgradeStoppingDoesNotDeleteExternalHPA(t *testing.T) {
 	external := &autoscalingv2.HorizontalPodAutoscaler{ObjectMeta: metav1.ObjectMeta{Name: MilvusStandalone.GetHPAName(mc.Name), Namespace: mc.Namespace}}
 	cli := fake.NewClientBuilder().WithScheme(env.Reconciler.Scheme).WithObjects(external).Build()
 	env.Reconciler.Client = cli
-	require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, MilvusStandalone))
+	require.NoError(t, env.Reconciler.reconcileComponentHPA(env.ctx, mc, MilvusStandalone, autoscalingv2.SchemeGroupVersion))
 	require.NoError(t, cli.Get(env.ctx, client.ObjectKeyFromObject(external), &autoscalingv2.HorizontalPodAutoscaler{}))
 }

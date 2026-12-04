@@ -7,8 +7,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
+	autoscalingv1 "k8s.io/api/autoscaling/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -212,17 +215,12 @@ func TestCluster_ReconcileMilvus(t *testing.T) {
 	env := newTestEnv(t)
 	defer env.checkMocks()
 	r := env.Reconciler
-	mockClient := env.MockClient
 	ctx := env.ctx
 	m := env.Inst
 
 	// dep not ready
 	err := r.ReconcileMilvus(ctx, m)
 	assert.NoError(t, err)
-
-	// dep ready
-	mockGroup := NewMockGroupRunner(env.Ctrl)
-	defaultGroupRunner = mockGroup
 
 	m.Status.Conditions = []v1beta1.MilvusCondition{
 		{
@@ -239,20 +237,91 @@ func TestCluster_ReconcileMilvus(t *testing.T) {
 		},
 	}
 
-	gomock.InOrder(
-		mockClient.EXPECT().List(gomock.Any(), gomock.Any(), gomock.Any()),
-		mockClient.EXPECT().
-			Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&corev1.ConfigMap{})).
-			Return(k8sErrors.NewNotFound(schema.GroupResource{}, "")),
-		// get secret of minio
-		mockClient.EXPECT().
-			Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&corev1.Secret{})).
-			Return(k8sErrors.NewNotFound(schema.GroupResource{}, "mockErr")),
-		mockClient.EXPECT().
-			Create(gomock.Any(), gomock.Any()).Return(nil),
-		mockGroup.EXPECT().Run(gomock.Len(7), gomock.Any(), m),
-	)
+	legacyMapper := newHPARESTMapper(autoscalingv1.SchemeGroupVersion)
+	modernMapper := newHPARESTMapper(autoscalingv1.SchemeGroupVersion, autoscalingv2.SchemeGroupVersion)
+	absentMapper := newHPARESTMapper()
+	forbidden := k8sErrors.NewForbidden(schema.GroupResource{Group: "autoscaling"}, "", errors.New("discovery denied"))
+	cpuHPA := &v1beta1.HPASpec{MaxReplicas: 3}
+	advancedHPA := &v1beta1.HPASpec{MaxReplicas: 3, Behavior: v1beta1.Values{Data: map[string]interface{}{"scaleDown": map[string]interface{}{"stabilizationWindowSeconds": 30}}}}
 
-	err = r.ReconcileMilvus(ctx, m)
-	assert.NoError(t, err)
+	for _, test := range []struct {
+		name        string
+		mapper      meta.RESTMapper
+		nativeHPA   *v1beta1.HPASpec
+		replicas    *int32
+		reconcilers int
+		wantError   string
+		wantCause   error
+	}{
+		{name: "both APIs prefer v2", mapper: modernMapper, nativeHPA: advancedHPA, reconcilers: 7},
+		{name: "v1 fallback without HPA", mapper: legacyMapper, reconcilers: 7},
+		{name: "v1 fallback with external HPA", mapper: legacyMapper, replicas: int32Ptr(-1), reconcilers: 7},
+		{name: "v1 fallback with native CPU HPA", mapper: legacyMapper, nativeHPA: cpuHPA, reconcilers: 7},
+		{name: "v1 rejects advanced HPA", mapper: legacyMapper, nativeHPA: advancedHPA, wantError: "HPA behavior requires autoscaling/v2"},
+		{name: "no API without HPA", mapper: absentMapper, reconcilers: 6},
+		{name: "no API with native HPA", mapper: absentMapper, nativeHPA: cpuHPA, wantError: "component standalone configures native HPA, which requires autoscaling/v2 or autoscaling/v1"},
+		{name: "v2 discovery error", mapper: failingHPARESTMapper{RESTMapper: legacyMapper, version: "v2", err: forbidden}, wantError: "discover autoscaling/v2 HorizontalPodAutoscaler API", wantCause: forbidden},
+		{name: "v1 discovery error", mapper: failingHPARESTMapper{RESTMapper: absentMapper, version: "v1", err: forbidden}, wantError: "discover autoscaling/v1 HorizontalPodAutoscaler API", wantCause: forbidden},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			env := newTestEnv(t)
+			mc := m.DeepCopy()
+			mc.Spec.Com.Standalone.HPA = test.nativeHPA
+			if test.replicas != nil {
+				mc.Spec.Com.Standalone.Replicas = test.replicas
+			}
+			mockClient := env.MockClient
+			mockGroup := NewMockGroupRunner(env.Ctrl)
+			previous := defaultGroupRunner
+			defaultGroupRunner = mockGroup
+			t.Cleanup(func() { defaultGroupRunner = previous })
+			discover := mockClient.EXPECT().RESTMapper().Return(test.mapper)
+
+			if test.wantError != "" {
+				err := env.Reconciler.ReconcileMilvus(env.ctx, *mc)
+				assert.ErrorContains(t, err, test.wantError)
+				if test.wantCause != nil {
+					assert.ErrorIs(t, err, test.wantCause)
+				} else if test.mapper == absentMapper {
+					assert.True(t, meta.IsNoMatchError(err))
+				}
+				return
+			}
+
+			gomock.InOrder(
+				discover,
+				mockClient.EXPECT().List(gomock.Any(), gomock.Any(), gomock.Any()),
+				mockClient.EXPECT().
+					Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&corev1.ConfigMap{})).
+					Return(k8sErrors.NewNotFound(schema.GroupResource{}, "")),
+				mockClient.EXPECT().
+					Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&corev1.Secret{})).
+					Return(k8sErrors.NewNotFound(schema.GroupResource{}, "mockErr")),
+				mockClient.EXPECT().Create(gomock.Any(), gomock.Any()),
+				mockGroup.EXPECT().Run(gomock.Len(test.reconcilers), gomock.Any(), *mc),
+			)
+			assert.NoError(t, env.Reconciler.ReconcileMilvus(env.ctx, *mc))
+		})
+	}
+}
+
+func newHPARESTMapper(versions ...schema.GroupVersion) *meta.DefaultRESTMapper {
+	mapper := meta.NewDefaultRESTMapper(versions)
+	for _, version := range versions {
+		mapper.Add(version.WithKind("HorizontalPodAutoscaler"), meta.RESTScopeNamespace)
+	}
+	return mapper
+}
+
+type failingHPARESTMapper struct {
+	meta.RESTMapper
+	version string
+	err     error
+}
+
+func (m failingHPARESTMapper) RESTMapping(kind schema.GroupKind, versions ...string) (*meta.RESTMapping, error) {
+	if len(versions) == 1 && versions[0] == m.version {
+		return nil, m.err
+	}
+	return m.RESTMapper.RESTMapping(kind, versions...)
 }

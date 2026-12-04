@@ -34,7 +34,7 @@ func TestReconcileHPAs(t *testing.T) {
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(kerrors.NewNotFound(schema.GroupResource{}, "not-found"))
 
-		err := r.ReconcileHPAs(ctx, mc)
+		err := r.ReconcileHPAs(ctx, mc, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -47,7 +47,7 @@ func TestReconcileHPAs(t *testing.T) {
 		}
 		mc.Default()
 
-		err := r.ReconcileHPAs(ctx, mc)
+		err := r.ReconcileHPAs(ctx, mc, autoscalingv2.SchemeGroupVersion)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "minReplicas")
 	})
@@ -68,7 +68,7 @@ func TestReconcileComponentHPA(t *testing.T) {
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(kerrors.NewNotFound(schema.GroupResource{}, "not-found"))
 
-		err := r.reconcileComponentHPA(ctx, mc, Proxy)
+		err := r.reconcileComponentHPA(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -92,7 +92,7 @@ func TestReconcileComponentHPA(t *testing.T) {
 				assert.Equal(t, int32(10), hpa.Spec.MaxReplicas)
 			})
 
-		err := r.reconcileComponentHPA(ctx, mc, Proxy)
+		err := r.reconcileComponentHPA(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -105,7 +105,7 @@ func TestReconcileComponentHPA(t *testing.T) {
 		}
 		mc.Default()
 
-		err := r.reconcileComponentHPA(ctx, mc, Proxy)
+		err := r.reconcileComponentHPA(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "minReplicas (20) must not exceed maxReplicas (5)")
 	})
@@ -135,7 +135,7 @@ func TestReconcileTwoDeployHPA(t *testing.T) {
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(kerrors.NewNotFound(schema.GroupResource{}, "not-found"))
 
-		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec)
+		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -154,7 +154,7 @@ func TestReconcileTwoDeployHPA(t *testing.T) {
 				assert.Equal(t, "mc-milvus-querynode-0", hpa.Spec.ScaleTargetRef.Name)
 			})
 
-		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec)
+		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -172,7 +172,7 @@ func TestReconcileTwoDeployHPA(t *testing.T) {
 				assert.Equal(t, "mc-milvus-querynode-0", hpa.Spec.ScaleTargetRef.Name)
 			})
 
-		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec)
+		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -188,7 +188,7 @@ func TestReconcileTwoDeployHPA(t *testing.T) {
 				assert.Equal(t, "mc-milvus-querynode-0", hpa.Spec.ScaleTargetRef.Name)
 			})
 
-		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec)
+		err := r.reconcileTwoDeployHPA(ctx, mc, QueryNode, hpaSpec, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 }
@@ -206,7 +206,7 @@ func TestDeleteHPAIfExists(t *testing.T) {
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(kerrors.NewNotFound(schema.GroupResource{}, "not-found"))
 
-		err := r.deleteHPAIfExists(ctx, mc, Proxy)
+		err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -231,7 +231,7 @@ func TestDeleteHPAIfExists(t *testing.T) {
 			})
 		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any())
 
-		err := r.deleteHPAIfExists(ctx, mc, Proxy)
+		err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -245,7 +245,7 @@ func TestDeleteHPAIfExists(t *testing.T) {
 			})
 		// No Delete call expected
 
-		err := r.deleteHPAIfExists(ctx, mc, Proxy)
+		err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -253,7 +253,7 @@ func TestDeleteHPAIfExists(t *testing.T) {
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(errHPATest)
 
-		err := r.deleteHPAIfExists(ctx, mc, Proxy)
+		err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "get HPA")
 	})
@@ -279,7 +279,7 @@ func TestDeleteHPAIfExists(t *testing.T) {
 			})
 		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any()).Return(errHPATest)
 
-		err := r.deleteHPAIfExists(ctx, mc, Proxy)
+		err := r.deleteHPAIfExists(ctx, mc, Proxy, autoscalingv2.SchemeGroupVersion)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "delete HPA")
 	})
@@ -621,7 +621,7 @@ func TestCreateOrUpdateHPA(t *testing.T) {
 		mockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(errHPATest)
 
-		err := r.createOrUpdateHPA(ctx, mc, Proxy, hpaSpec, "mc-milvus-proxy")
+		err := r.createOrUpdateHPA(ctx, mc, Proxy, hpaSpec, "mc-milvus-proxy", autoscalingv2.SchemeGroupVersion)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "get HPA")
 	})
@@ -645,7 +645,7 @@ func TestCreateOrUpdateHPA(t *testing.T) {
 				assert.Equal(t, "mc-milvus-proxy", hpa.Spec.ScaleTargetRef.Name)
 			})
 
-		err := r.createOrUpdateHPA(ctx, mc, Proxy, hpaSpec, "mc-milvus-proxy")
+		err := r.createOrUpdateHPA(ctx, mc, Proxy, hpaSpec, "mc-milvus-proxy", autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 
@@ -666,7 +666,7 @@ func TestCreateOrUpdateHPA(t *testing.T) {
 			})
 		// No Update call expected
 
-		err := r.createOrUpdateHPA(ctx, mc, Proxy, hpaSpec, "mc-milvus-proxy")
+		err := r.createOrUpdateHPA(ctx, mc, Proxy, hpaSpec, "mc-milvus-proxy", autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 }
@@ -976,7 +976,7 @@ func TestReconcileStandardHPA(t *testing.T) {
 				assert.Equal(t, "mc-milvus-proxy", hpa.Spec.ScaleTargetRef.Name)
 			})
 
-		err := r.reconcileStandardHPA(ctx, mc, Proxy, hpaSpec)
+		err := r.reconcileStandardHPA(ctx, mc, Proxy, hpaSpec, autoscalingv2.SchemeGroupVersion)
 		assert.NoError(t, err)
 	})
 }

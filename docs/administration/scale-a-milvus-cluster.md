@@ -81,6 +81,8 @@ spec:
 
 The operator supports native Horizontal Pod Autoscaler (HPA) configuration directly in the Milvus CR. When enabled, the operator creates and manages HPA resources for the specified components.
 
+The operator prefers `autoscaling/v2` and uses `autoscaling/v1` when only that API is available. With `v1`, omit `metrics` for the default 80% CPU target or configure one CPU resource metric with a `Utilization` target. Custom scaling behavior and other metrics require `autoscaling/v2`.
+
 Add an `hpa` block to any component to enable autoscaling:
 
 ```yaml
