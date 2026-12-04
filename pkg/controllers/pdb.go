@@ -6,6 +6,7 @@ import (
 	"github.com/pkg/errors"
 	policyv1 "k8s.io/api/policy/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -46,7 +47,12 @@ func (r *MilvusReconciler) ReconcilePDBs(ctx context.Context, mc v1beta1.Milvus)
 
 	pdbList := &policyv1.PodDisruptionBudgetList{}
 	if err := r.List(ctx, pdbList, client.InNamespace(mc.Namespace)); err != nil {
-		return errors.Wrap(err, "list PDBs")
+		// Clusters older than Kubernetes 1.21 do not serve policy/v1. An
+		// instance without an operator-managed PDB can still reconcile.
+		if meta.IsNoMatchError(err) && len(desiredPDBs) == 0 && len(errs) == 0 {
+			return nil
+		}
+		return errors.Wrap(err, "list policy/v1 PDBs")
 	}
 
 	if err := r.cleanupStalePDBs(ctx, mc, pdbList.Items, desiredPDBs); err != nil {

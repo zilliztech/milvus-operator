@@ -26,6 +26,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/record"
@@ -237,7 +238,6 @@ func (r *MilvusReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	builder := ctrl.NewControllerManagedBy(mgr).
 		For(&milvusv1beta1.Milvus{}).
 		Owns(&appsv1.Deployment{}, ctrlbuilder.WithPredicates(rolloutDeploymentDeletionPredicate())).
-		Owns(&policyv1.PodDisruptionBudget{}, ctrlbuilder.WithPredicates(pdbEventPredicate())).
 		// reconcile when a secret referenced by the milvus spec changes
 		Watches(&corev1.Secret{},
 			handler.EnqueueRequestsFromMapFunc(r.mapSecretToMilvusRequests),
@@ -253,6 +253,15 @@ func (r *MilvusReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	/* if config.IsDebug() {
 		builder.WithEventFilter(DebugPredicate())
 	} */
+
+	// Register the PDB watch only if the API is served. A missing informer
+	// would prevent the controller from starting on older clusters.
+	pdbGVK := policyv1.SchemeGroupVersion.WithKind("PodDisruptionBudget")
+	if _, err := mgr.GetRESTMapper().RESTMapping(pdbGVK.GroupKind(), pdbGVK.Version); err == nil {
+		builder.Owns(&policyv1.PodDisruptionBudget{}, ctrlbuilder.WithPredicates(pdbEventPredicate()))
+	} else if !meta.IsNoMatchError(err) {
+		return pkgErr.Wrap(err, "discover policy/v1 PDBs")
+	}
 
 	return builder.Complete(r)
 }

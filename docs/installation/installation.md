@@ -2,7 +2,7 @@
 The installation guide documented here help you deploy Milvus operator stack with helm, which is the recommended way.
 
 ## Prerequisites
-1. `Kubernetes` cluster (v1.19+) is running.
+1. `Kubernetes` cluster (v1.19+) is running. Operator-managed PodDisruptionBudgets require Kubernetes v1.21+.
 2. `Helm` is [installed](https://helm.sh/).
 
 ## Installation
@@ -12,7 +12,7 @@ For quick start, install with one line command:
 ```shell
 helm install milvus-operator \
   -n milvus-operator --create-namespace \
-  https://github.com/zilliztech/milvus-operator/releases/download/v1.3.13/milvus-operator-1.3.13.tgz
+  https://github.com/zilliztech/milvus-operator/releases/download/milvus-operator-1.3.14/milvus-operator-1.3.14.tgz
 ```
 
 If you already have `cert-manager` v1.0+ installed which is not in its default configuration, you may encounter some error with the check of cert-manager installation. you can install with special options to disable the check:
@@ -20,7 +20,7 @@ If you already have `cert-manager` v1.0+ installed which is not in its default c
 ```
 helm install milvus-operator \
   -n milvus-operator --create-namespace \
-  https://github.com/zilliztech/milvus-operator/releases/download/v1.3.13/milvus-operator-1.3.13.tgz \
+  https://github.com/zilliztech/milvus-operator/releases/download/milvus-operator-1.3.14/milvus-operator-1.3.14.tgz \
   --set checker.disableCertManagerCheck=true
 ```
 
@@ -39,7 +39,7 @@ use helm commands to upgrade earlier milvus-operator to current version:
 
 ```shell
 helm upgrade -n milvus-operator milvus-operator --reuse-values \
-  https://github.com/zilliztech/milvus-operator/releases/download/v1.3.13/milvus-operator-1.3.13.tgz
+  https://github.com/zilliztech/milvus-operator/releases/download/milvus-operator-1.3.14/milvus-operator-1.3.14.tgz
 ```
 
 ## Delete operator
@@ -54,7 +54,7 @@ helm uninstall milvus-operator -n milvus-operator
 If you don't want to use helm you can also install with kubectl and raw manifests.
 
 ## Prerequisites
-1. `Kubernetes` cluster (v1.19+) is running.
+1. `Kubernetes` cluster (v1.19+) is running. Operator-managed PodDisruptionBudgets require Kubernetes v1.21+.
 2. `cert-manager`(optional) (v1.0+) is [installed](https://cert-manager.io/docs/installation/kubernetes/) in cert-manager namespace with default config.
 3. `kubectl` with a proper version(v1.19+) is [installed](https://kubernetes.io/docs/tasks/tools/).
 4. `git` (optional) is [installed](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git).
@@ -62,7 +62,7 @@ If you don't want to use helm you can also install with kubectl and raw manifest
 ## Installation
 It is recommended to install the milvus operator with a newest stable version
 ```shell
-kubectl apply -f https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.3.13/deploy/manifests/deployment.yaml
+kubectl apply -f https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.3.14/deploy/manifests/deployment.yaml
 ``` 
 
 Check the installed operators:
@@ -85,7 +85,7 @@ Same as installation, you can update the milvus operator with a newer version by
 Delete the milvus operator stack by the deployment manifest:
 
 ```shell
-kubectl delete -f https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.3.13/deploy/manifests/deployment.yaml
+kubectl delete -f https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.3.14/deploy/manifests/deployment.yaml
 ```
 
 Or delete the milvus operator stack by using makefile:
