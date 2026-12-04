@@ -320,7 +320,9 @@ func (c *DeployControllerBizImpl) HandleRolling(ctx context.Context, mc v1beta1.
 	if currentDeploy == nil {
 		return errors.Errorf("[%s]'s current deployment not found", c.component.Name)
 	}
-	podTemplate := c.util.RenderPodTemplateWithoutGroupID(ctx, mc, &currentDeploy.Spec.Template, c.component, false)
+	names := explicitEscalationContainers(newMilvusDeploymentUpdater(mc, nil, c.component))
+	input := escalationRenderInput(&currentDeploy.Spec.Template, currentDeploy, names)
+	podTemplate := c.util.RenderPodTemplateWithoutGroupID(ctx, mc, input, c.component, input != &currentDeploy.Spec.Template)
 
 	if c.util.ShouldRollback(ctx, currentDeploy, lastDeploy, podTemplate) {
 		currentDeploy = lastDeploy
@@ -344,6 +346,9 @@ func (c *DeployControllerBizImpl) HandleRolling(ctx context.Context, mc v1beta1.
 		return c.util.PrepareNewRollout(ctx, mc, currentDeploy, podTemplate)
 	}
 
+	if recordExplicitEscalation(currentDeploy, names) {
+		return c.util.UpdateAndRequeue(ctx, currentDeploy)
+	}
 	return nil
 }
 
@@ -357,7 +362,9 @@ func (c *DeployControllerBizImpl) HandleManualMode(ctx context.Context, mc v1bet
 	}
 	logger := ctrl.LoggerFrom(ctx).WithName("manual-mode").WithValues("component", c.component.Name)
 	ctx = ctrl.LoggerInto(ctx, logger)
-	podTemplate := c.util.RenderPodTemplateWithoutGroupID(ctx, mc, &currentDeploy.Spec.Template, c.component, true)
+	names := explicitEscalationContainers(newMilvusDeploymentUpdater(mc, nil, c.component))
+	input := escalationRenderInput(&currentDeploy.Spec.Template, currentDeploy, names)
+	podTemplate := c.util.RenderPodTemplateWithoutGroupID(ctx, mc, input, c.component, true)
 	templateChanged := c.util.IsPodTemplateChanged(ctx, currentDeploy, podTemplate)
 	// should not update deploy with replicas if it's in manual mode
 	if getDeployReplicas(currentDeploy) != 0 {
@@ -365,9 +372,13 @@ func (c *DeployControllerBizImpl) HandleManualMode(ctx context.Context, mc v1bet
 			return errors.Wrapf(ErrRequeue,
 				"[%s]'s active deployment pod template is out of sync in manual mode", c.component.Name)
 		}
+		if recordExplicitEscalation(currentDeploy, names) {
+			return c.util.UpdateAndRequeue(ctx, currentDeploy)
+		}
 		return nil
 	}
-	needUpdate := c.util.RenewDeployAnnotation(ctx, mc, currentDeploy)
+	needUpdate := recordExplicitEscalation(currentDeploy, names)
+	needUpdate = c.util.RenewDeployAnnotation(ctx, mc, currentDeploy) || needUpdate
 	if templateChanged {
 		needUpdate = true
 		updatePodTemplateTwoDeployMode(ctx, c.component, currentDeploy, podTemplate)

@@ -191,7 +191,7 @@ func (r *MilvusReconciler) updateStatefulSet(
 	// Reuse the Deployment pod-template renderer. forceUpdateAll on create/stop so
 	// the config+tools volumes, config init-container and probes are populated.
 	forceUpdateAll := isCreating || getStatefulSetReplicas(sts) == 0
-	updatePodTemplate(updater, &sts.Spec.Template, appLabels, forceUpdateAll)
+	updateWorkloadPodTemplate(updater, sts, &sts.Spec.Template, appLabels, forceUpdateAll)
 
 	return nil
 }
