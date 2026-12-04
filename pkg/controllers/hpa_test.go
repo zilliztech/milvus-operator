@@ -103,8 +103,11 @@ func TestReconcileHPAsWithoutAutoscalingV2(t *testing.T) {
 	}
 
 	t.Run("unconfigured HPA does not block any component", func(t *testing.T) {
-		env.MockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(noMatch).Times(len(GetComponentsBySpec(mc.Spec)))
+		componentCount := len(GetComponentsBySpec(mc.Spec))
+		env.MockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&autoscalingv2.HorizontalPodAutoscaler{})).
+			Return(noMatch).Times(componentCount)
+		env.MockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&autoscalingv1.HorizontalPodAutoscaler{})).
+			Return(&meta.NoKindMatchError{GroupKind: noMatch.GroupKind, SearchedVersions: []string{"v1"}}).Times(componentCount)
 
 		assert.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc))
 	})
