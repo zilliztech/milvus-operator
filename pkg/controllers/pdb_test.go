@@ -4,19 +4,70 @@ import (
 	"context"
 	"testing"
 
+	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	policyv1 "k8s.io/api/policy/v1"
+	policyv1beta1 "k8s.io/api/policy/v1beta1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/config"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	"github.com/zilliztech/milvus-operator/apis/milvus.io/v1beta1"
 )
+
+func TestSetupWithManagerPDBWatch(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		version schema.GroupVersion
+		watches int
+	}{
+		{name: "policy/v1 supports PDB watch", version: policyv1.SchemeGroupVersion, watches: 4},
+		{name: "policy/v1beta1 keeps other watches", version: policyv1beta1.SchemeGroupVersion, watches: 3},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			scheme := runtime.NewScheme()
+			require.NoError(t, v1beta1.AddToScheme(scheme))
+			mapper := meta.NewDefaultRESTMapper([]schema.GroupVersion{test.version})
+			mapper.Add(test.version.WithKind("PodDisruptionBudget"), meta.RESTScopeNamespace)
+			mgr := NewMockManager(gomock.NewController(t))
+			mgr.EXPECT().GetRESTMapper().Return(mapper).AnyTimes()
+			mgr.EXPECT().GetScheme().Return(scheme).AnyTimes()
+			mgr.EXPECT().GetLogger().Return(logr.Discard())
+			mgr.EXPECT().GetControllerOptions().Return(ctrlconfig.Controller{SkipNameValidation: ptr.To(true)}).AnyTimes()
+			mgr.EXPECT().Add(gomock.Any()).Return(nil)
+			// The builder requests the cache once per watch. Milvus, Deployment,
+			// and Secret watches are always registered.
+			mgr.EXPECT().GetCache().Return(nil).Times(test.watches)
+
+			require.NoError(t, (&MilvusReconciler{}).SetupWithManager(mgr))
+		})
+	}
+
+	t.Run("discovery errors are returned", func(t *testing.T) {
+		mgr := NewMockManager(gomock.NewController(t))
+		mgr.EXPECT().GetRESTMapper().Return(failingPDBDiscoveryMapper{})
+
+		require.ErrorIs(t, (&MilvusReconciler{}).SetupWithManager(mgr), assert.AnError)
+	})
+}
+
+type failingPDBDiscoveryMapper struct {
+	meta.RESTMapper
+}
+
+func (failingPDBDiscoveryMapper) RESTMapping(schema.GroupKind, ...string) (*meta.RESTMapping, error) {
+	return nil, assert.AnError
+}
 
 func TestReconcilePDBs(t *testing.T) {
 	env := newTestEnv(t)
@@ -36,6 +87,35 @@ func TestReconcilePDBs(t *testing.T) {
 		err := r.ReconcilePDBs(ctx, mc)
 		assert.NoError(t, err)
 	})
+
+	noMatch := &meta.NoKindMatchError{
+		GroupKind:        policyv1.SchemeGroupVersion.WithKind("PodDisruptionBudget").GroupKind(),
+		SearchedVersions: []string{"v1"},
+	}
+	for _, test := range []struct {
+		name string
+		pdb  *v1beta1.Values
+		err  error
+		fail bool
+	}{
+		{name: "missing API and no PDB spec", err: noMatch},
+		{name: "missing API with a valid PDB spec", pdb: &v1beta1.Values{Data: map[string]interface{}{"maxUnavailable": 1}}, err: noMatch, fail: true},
+		{name: "missing API with an invalid PDB spec", pdb: &v1beta1.Values{Data: map[string]interface{}{"maxUnavailable": []int{1}}}, err: noMatch, fail: true},
+		{name: "list denied and no PDB spec", err: kerrors.NewForbidden(schema.GroupResource{Group: "policy", Resource: "poddisruptionbudgets"}, "", assert.AnError), fail: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			mc := env.Inst.DeepCopy()
+			mc.Spec.Com.Standalone.PodDisruptionBudget = test.pdb
+			mockClient.EXPECT().List(gomock.Any(), gomock.AssignableToTypeOf(&policyv1.PodDisruptionBudgetList{}), gomock.Any()).Return(test.err)
+
+			err := r.ReconcilePDBs(ctx, *mc)
+			if test.fail {
+				assert.ErrorIs(t, err, test.err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
 
 	t.Run("error propagated from invalid empty or dual-budget PDB", func(t *testing.T) {
 		mc := env.Inst
