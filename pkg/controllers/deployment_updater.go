@@ -196,7 +196,10 @@ func updatePodTemplate(
 	appLabels map[string]string,
 	forceUpdateAll bool,
 ) {
-	currentTemplate := template.DeepCopy()
+	renderPodTemplate(updater, template, template.DeepCopy(), appLabels, forceUpdateAll)
+}
+
+func renderPodTemplate(updater deploymentUpdater, template, currentTemplate *corev1.PodTemplateSpec, appLabels map[string]string, forceUpdateAll bool) {
 
 	updatePodMeta(template, appLabels, updater)
 	updateInitContainers(template, updater)
@@ -307,7 +310,27 @@ func updateConfigContainer(template *corev1.PodTemplateSpec, updater deploymentU
 	// Preserve an explicit escalation choice with the same precedence here.
 	for _, c := range initContainers {
 		if c.Name == configContainerName && c.SecurityContext != nil && c.SecurityContext.AllowPrivilegeEscalation != nil {
-			container.SecurityContext.AllowPrivilegeEscalation = boolPtr(*c.SecurityContext.AllowPrivilegeEscalation)
+			// Apply the explicitly declared privilege mode alongside escalation.
+			// Otherwise a valid nonprivileged override can be combined with
+			// privileged=true or SYS_ADMIN inherited from the component.
+			override := c.SecurityContext.DeepCopy()
+			sc := container.SecurityContext
+			sc.AllowPrivilegeEscalation = override.AllowPrivilegeEscalation
+			if override.Privileged != nil {
+				sc.Privileged = override.Privileged
+			}
+			if override.Capabilities != nil {
+				if sc.Capabilities == nil {
+					sc.Capabilities = override.Capabilities
+				} else {
+					if override.Capabilities.Add != nil {
+						sc.Capabilities.Add = override.Capabilities.Add
+					}
+					if override.Capabilities.Drop != nil {
+						sc.Capabilities.Drop = override.Capabilities.Drop
+					}
+				}
+			}
 		}
 	}
 }

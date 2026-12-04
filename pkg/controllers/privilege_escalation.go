@@ -14,30 +14,37 @@ import (
 // existing explicit setting on upgrade cannot by itself roll healthy Pods.
 const explicitEscalationFalseAnnotation = v1beta1.MilvusIO + "explicit-escalation-false"
 
-func explicitEscalationContainers(updater deploymentUpdater) sets.Set[string] {
-	names := sets.New[string]()
-	if value, ok := updater.GetMergedComponentSpec().SecurityContext.Data["allowPrivilegeEscalation"].(bool); ok && !value {
-		names.Insert(configContainerName, updater.GetComponent().Name)
-	}
+// An entry identifies a CR-managed container. Its value is true when the CR
+// explicitly disables escalation. Other names can belong to admission or to
+// an old container retained by the renderer after its declaration was removed.
+type escalationDeclarations map[string]bool
+
+func explicitEscalationContainers(updater deploymentUpdater) escalationDeclarations {
+	value, specified := updater.GetMergedComponentSpec().SecurityContext.Data["allowPrivilegeEscalation"].(bool)
+	restricted := specified && !value
+	names := escalationDeclarations{configContainerName: restricted, updater.GetComponent().Name: restricted}
 	for _, containers := range [][]corev1.Container{updater.GetInitContainers(), updater.GetSideCars()} {
 		for _, container := range containers {
 			sc := container.SecurityContext
-			if sc == nil || sc.AllowPrivilegeEscalation == nil {
-				continue
-			}
-			if *sc.AllowPrivilegeEscalation {
-				names.Delete(container.Name)
-			} else {
-				names.Insert(container.Name)
+			if sc != nil && sc.AllowPrivilegeEscalation != nil {
+				names[container.Name] = !*sc.AllowPrivilegeEscalation
+			} else if _, exists := names[container.Name]; !exists {
+				names[container.Name] = false
 			}
 		}
 	}
 	return names
 }
 
-func recordExplicitEscalation(obj metav1.Object, names sets.Set[string]) bool {
+func recordExplicitEscalation(obj metav1.Object, names escalationDeclarations) bool {
 	annotations := obj.GetAnnotations()
-	value := strings.Join(sets.List(names), ",")
+	explicit := sets.New[string]()
+	for name, restricted := range names {
+		if restricted {
+			explicit.Insert(name)
+		}
+	}
+	value := strings.Join(sets.List(explicit), ",")
 	if annotations[explicitEscalationFalseAnnotation] == value {
 		return false
 	}
@@ -53,20 +60,26 @@ func recordExplicitEscalation(obj metav1.Object, names sets.Set[string]) bool {
 	return true
 }
 
-// Render from a copy with released CR values removed. A false with unknown
-// provenance (including a pre-upgrade value) may have come from admission.
-func escalationRenderInput(template *corev1.PodTemplateSpec, obj metav1.Object, names sets.Set[string]) *corev1.PodTemplateSpec {
-	previous := obj.GetAnnotations()[explicitEscalationFalseAnnotation]
+// A retained container without a current CR declaration is unmanaged.
+func releasedEscalationNames(previous string, names escalationDeclarations) sets.Set[string] {
 	if previous == "" {
-		return template
+		return nil
 	}
-	released := sets.New(strings.Split(previous, ",")...).Difference(names)
-	if released.Len() == 0 {
-		return template
+	released := sets.New[string]()
+	for _, name := range strings.Split(previous, ",") {
+		if restricted, managed := names[name]; managed && !restricted {
+			released.Insert(name)
+		}
+	}
+	return released
+}
+
+func clearReleasedEscalation(template *corev1.PodTemplateSpec, released sets.Set[string]) bool {
+	if len(released) == 0 {
+		return false
 	}
 	changed := false
-	input := template.DeepCopy()
-	for _, containers := range [][]corev1.Container{input.Spec.InitContainers, input.Spec.Containers} {
+	for _, containers := range [][]corev1.Container{template.Spec.InitContainers, template.Spec.Containers} {
 		for i := range containers {
 			c := &containers[i]
 			sc := c.SecurityContext
@@ -76,17 +89,14 @@ func escalationRenderInput(template *corev1.PodTemplateSpec, obj metav1.Object, 
 			}
 		}
 	}
-	if !changed {
-		return template
-	}
-	return input
+	return changed
 }
 
 func updateWorkloadPodTemplate(updater deploymentUpdater, obj metav1.Object, template *corev1.PodTemplateSpec, labels map[string]string, force bool) {
 	names := explicitEscalationContainers(updater)
-	input := escalationRenderInput(template, obj, names)
-	updatePodTemplate(updater, input, labels, force || input != template)
-	*template = *input
+	previous := template.DeepCopy()
+	clearReleasedEscalation(template, releasedEscalationNames(obj.GetAnnotations()[explicitEscalationFalseAnnotation], names))
+	renderPodTemplate(updater, template, previous, labels, force)
 	recordExplicitEscalation(obj, names)
 }
 

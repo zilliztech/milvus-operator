@@ -312,6 +312,26 @@ func (c *DeployControllerBizImpl) HandleScaling(ctx context.Context, mc v1beta1.
 	return c.util.ScaleDeployments(ctx, mc, currentDeploy, lastDeploy)
 }
 
+func (c *DeployControllerBizImpl) renderCurrentTemplate(ctx context.Context, mc v1beta1.Milvus, current *appsv1.Deployment, force bool) (*corev1.PodTemplateSpec, escalationDeclarations) {
+	updater := newMilvusDeploymentUpdater(mc, nil, c.component)
+	names := explicitEscalationContainers(updater)
+	input := &current.Spec.Template
+	released := releasedEscalationNames(current.Annotations[explicitEscalationFalseAnnotation], names)
+	changed := false
+	if len(released) > 0 {
+		input = input.DeepCopy()
+		changed = clearReleasedEscalation(input, released)
+	}
+	desired := c.util.RenderPodTemplateWithoutGroupID(ctx, mc, input, c.component, force)
+	// The renderer compared against the cleared copy. If the release is the
+	// only difference, pick up rollout-only defaults without forcing an image
+	// update before the Milvus component dependencies are ready.
+	if changed && !force && IsEqual(input, desired) {
+		updateSomeFieldsOnlyWhenRolling(desired, updater)
+	}
+	return desired, names
+}
+
 func (c *DeployControllerBizImpl) HandleRolling(ctx context.Context, mc v1beta1.Milvus) error {
 	currentDeploy, lastDeploy, err := c.util.GetDeploys(ctx, mc)
 	if err != nil {
@@ -320,9 +340,7 @@ func (c *DeployControllerBizImpl) HandleRolling(ctx context.Context, mc v1beta1.
 	if currentDeploy == nil {
 		return errors.Errorf("[%s]'s current deployment not found", c.component.Name)
 	}
-	names := explicitEscalationContainers(newMilvusDeploymentUpdater(mc, nil, c.component))
-	input := escalationRenderInput(&currentDeploy.Spec.Template, currentDeploy, names)
-	podTemplate := c.util.RenderPodTemplateWithoutGroupID(ctx, mc, input, c.component, input != &currentDeploy.Spec.Template)
+	podTemplate, names := c.renderCurrentTemplate(ctx, mc, currentDeploy, false)
 
 	if c.util.ShouldRollback(ctx, currentDeploy, lastDeploy, podTemplate) {
 		currentDeploy = lastDeploy
@@ -362,9 +380,7 @@ func (c *DeployControllerBizImpl) HandleManualMode(ctx context.Context, mc v1bet
 	}
 	logger := ctrl.LoggerFrom(ctx).WithName("manual-mode").WithValues("component", c.component.Name)
 	ctx = ctrl.LoggerInto(ctx, logger)
-	names := explicitEscalationContainers(newMilvusDeploymentUpdater(mc, nil, c.component))
-	input := escalationRenderInput(&currentDeploy.Spec.Template, currentDeploy, names)
-	podTemplate := c.util.RenderPodTemplateWithoutGroupID(ctx, mc, input, c.component, true)
+	podTemplate, names := c.renderCurrentTemplate(ctx, mc, currentDeploy, true)
 	templateChanged := c.util.IsPodTemplateChanged(ctx, currentDeploy, podTemplate)
 	// should not update deploy with replicas if it's in manual mode
 	if getDeployReplicas(currentDeploy) != 0 {
