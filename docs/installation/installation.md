@@ -2,7 +2,7 @@
 The installation guide documented here help you deploy Milvus operator stack with helm, which is the recommended way.
 
 ## Prerequisites
-1. `Kubernetes` cluster (v1.19+) is running.
+1. `Kubernetes` cluster (v1.19+) is running. Operator-managed PodDisruptionBudgets require Kubernetes v1.21+.
 2. `Helm` is [installed](https://helm.sh/).
 
 ## Installation
@@ -54,7 +54,7 @@ helm uninstall milvus-operator -n milvus-operator
 If you don't want to use helm you can also install with kubectl and raw manifests.
 
 ## Prerequisites
-1. `Kubernetes` cluster (v1.19+) is running.
+1. `Kubernetes` cluster (v1.19+) is running. Operator-managed PodDisruptionBudgets require Kubernetes v1.21+.
 2. `cert-manager`(optional) (v1.0+) is [installed](https://cert-manager.io/docs/installation/kubernetes/) in cert-manager namespace with default config.
 3. `kubectl` with a proper version(v1.19+) is [installed](https://kubernetes.io/docs/tasks/tools/).
 4. `git` (optional) is [installed](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git).

@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'charts/**'
+      - '.github/workflows/chart-lint.yml'
+
+permissions:
+  contents: read
 
 jobs:
   chart-lint-test:
@@ -17,7 +21,7 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v3.4.0
+          version: v3.22.1
       - name: Add dependency chart repos
         run: |
           helm repo add cert-manager https://charts.jetstack.io
@@ -30,7 +34,16 @@ jobs:
 
       - name: Create KinD cluster
         uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: chart-testing
+
+      - name: Build and load the Operator image
+        run: |
+          make sit-prepare-operator-images
+          make sit-load-operator-images KIND_CLUSTER=chart-testing
 
       - name: Run chart-testing (install)
         id: install
-        run: ct install --all --config ct.yaml
+        run: >-
+          ct install --all --config ct.yaml
+          --helm-extra-set-args '--set=image.repository=milvus-operator,image.tag=sit'

@@ -23,7 +23,6 @@ ${SED} "s|milvus-operator/.*/deploy/manifests/deployment.yaml|milvus-operator/v$
 ${SED} "s|milvus-operator/.*/deploy/manifests/deployment.yaml|milvus-operator/v${OPERATOR_VERSION}/deploy/manifests/deployment.yaml|g" ./docs/installation/installation.md
 
 # milvus version
-${SED} "s|milvusdb/milvus:.*|milvusdb/milvus:v${MILVUS_VERSION}|g" ./Makefile
 ${SED} "s/Versions, v.* \`/Versions, v${MILVUS_VERSION} \`/g" ./README.md
 ${SED} "s/Versions| v.* \`/Versions| v${MILVUS_VERSION} \`/g" ./README.md
 ${SED} "s/DefaultMilvusVersion = \"v.*\"/DefaultMilvusVersion = \"v${MILVUS_VERSION}\"/g" ./pkg/config/config.go
