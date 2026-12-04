@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -65,7 +66,11 @@ func TestConfigSecurityContextIsolation(t *testing.T) {
 	assert.Nil(t, first.SecurityContext.Capabilities)
 	assert.Nil(t, first.SecurityContext.SeccompProfile)
 	renderInitContainer(first, "tools:test", v1beta1.Values{}, corev1.ResourceRequirements{})
-	assert.Equal(t, second.SecurityContext, first.SecurityContext)
+	// Only an observed false is retained; other removed fields reset to defaults.
+	expected := second.SecurityContext.DeepCopy()
+	expected.AllowPrivilegeEscalation = boolPtr(false)
+	assert.Equal(t, expected, first.SecurityContext)
+	assert.Nil(t, second.SecurityContext.AllowPrivilegeEscalation)
 	assert.NotSame(t, second.SecurityContext, first.SecurityContext)
 }
 
@@ -91,7 +96,7 @@ func TestConfigSecurityContextWithoutImageUpdate(t *testing.T) {
 	updater.Spec.Com.SecurityContext = v1beta1.Values{}
 	updateInitContainers(template, updater)
 	assert.Equal(t, int64(1000), *template.Spec.InitContainers[0].SecurityContext.RunAsUser)
-	assert.Nil(t, template.Spec.InitContainers[0].SecurityContext.AllowPrivilegeEscalation)
+	assert.Equal(t, boolPtr(false), template.Spec.InitContainers[0].SecurityContext.AllowPrivilegeEscalation)
 	assert.Equal(t, "tools:retained", template.Spec.InitContainers[0].Image)
 	updater.Spec.Com.UpdateToolImage = true
 	updateInitContainers(template, updater)
@@ -99,6 +104,88 @@ func TestConfigSecurityContextWithoutImageUpdate(t *testing.T) {
 	before := template.DeepCopy()
 	updateInitContainers(template, updater)
 	assert.Equal(t, before, template)
+}
+
+// Model the admission policy on Deployment templates, including init containers.
+func admitDefaultPrivilegeEscalation(template *corev1.PodTemplateSpec) {
+	for _, containers := range [][]corev1.Container{template.Spec.InitContainers, template.Spec.Containers} {
+		for i := range containers {
+			container := &containers[i]
+			if container.SecurityContext == nil {
+				container.SecurityContext = &corev1.SecurityContext{}
+			}
+			sc := container.SecurityContext
+			if sc.AllowPrivilegeEscalation == nil && (sc.Privileged == nil || !*sc.Privileged) {
+				sc.AllowPrivilegeEscalation = boolPtr(false)
+			}
+		}
+	}
+}
+
+func TestPodTemplateSecurityContextAdmissionRoundTrip(t *testing.T) {
+	for _, tools := range []struct {
+		name   string
+		update bool
+	}{
+		{name: "retain_tools_image"},
+		{name: "update_tools_image", update: true},
+	} {
+		t.Run(tools.name, func(t *testing.T) {
+			for _, tc := range []struct {
+				name              string
+				common, component map[string]interface{}
+				wantEscalation    *bool
+			}{
+				{name: "omitted", wantEscalation: boolPtr(false)},
+				{name: "explicit_false", common: map[string]interface{}{"allowPrivilegeEscalation": false}, wantEscalation: boolPtr(false)},
+				{name: "explicit_true", common: map[string]interface{}{"allowPrivilegeEscalation": true}, wantEscalation: boolPtr(true)},
+				{name: "explicit_null", common: map[string]interface{}{"allowPrivilegeEscalation": nil}, wantEscalation: boolPtr(false)},
+				{name: "privileged", common: map[string]interface{}{"privileged": true}},
+				{name: "unprivileged", common: map[string]interface{}{"privileged": false}, wantEscalation: boolPtr(false)},
+				{name: "component_shadows_common", common: map[string]interface{}{"allowPrivilegeEscalation": false}, component: map[string]interface{}{"runAsUser": int64(2000)}, wantEscalation: boolPtr(false)},
+				{name: "component_false", common: map[string]interface{}{"allowPrivilegeEscalation": false}, component: map[string]interface{}{"runAsUser": int64(2000), "allowPrivilegeEscalation": false}, wantEscalation: boolPtr(false)},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					env := newTestEnv(t)
+					defer env.checkMocks()
+					inst := env.Inst.DeepCopy()
+					inst.Spec.Mode = v1beta1.MilvusModeCluster
+					inst.Default()
+					inst.Spec.Com.UpdateToolImage = tools.update
+					inst.Spec.Com.ToolImage = "tools:test"
+					inst.Spec.Com.SecurityContext = v1beta1.Values{Data: tc.common}
+					inst.Spec.Com.QueryNode.SecurityContext = v1beta1.Values{Data: tc.component}
+					env.MockClient.EXPECT().Scheme().Return(env.Reconciler.Scheme).AnyTimes()
+					biz := NewDeployControllerBizUtil(QueryNode, env.MockClient, nil)
+					ctx := context.Background()
+					stored := biz.RenderPodTemplateWithoutGroupID(ctx, *inst, nil, QueryNode, true)
+					configIdx := GetContainerIndex(stored.Spec.InitContainers, configContainerName)
+					require.GreaterOrEqual(t, configIdx, 0)
+					admitDefaultPrivilegeEscalation(stored)
+
+					// Saving the rendered template and admitting it again must converge.
+					for round := 0; round < 3; round++ {
+						desired := biz.RenderPodTemplateWithoutGroupID(ctx, *inst, stored, QueryNode, false)
+						require.Equal(t, "tools:test", desired.Spec.InitContainers[configIdx].Image)
+						require.False(t, biz.IsPodTemplateChanged(ctx, &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Template: *stored}}, desired), "admission caused another rollout in round %d", round)
+						require.Equal(t, tc.wantEscalation, desired.Spec.InitContainers[configIdx].SecurityContext.AllowPrivilegeEscalation)
+						stored = desired.DeepCopy()
+						admitDefaultPrivilegeEscalation(stored)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestConfigSecurityContextRemovesExplicitPrivilegeEscalation(t *testing.T) {
+	container := &corev1.Container{}
+	updateConfigSecurityContext(container, v1beta1.Values{Data: map[string]interface{}{"allowPrivilegeEscalation": true}})
+	require.Equal(t, boolPtr(true), container.SecurityContext.AllowPrivilegeEscalation)
+	updateConfigSecurityContext(container, v1beta1.Values{})
+	require.Nil(t, container.SecurityContext.AllowPrivilegeEscalation)
+	renderInitContainer(container, "tools:test", v1beta1.Values{}, corev1.ResourceRequirements{})
+	require.Nil(t, container.SecurityContext.AllowPrivilegeEscalation)
 }
 
 func TestNonRootDataDirectory(t *testing.T) {

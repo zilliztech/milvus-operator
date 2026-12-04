@@ -719,7 +719,40 @@ func updateConfigSecurityContext(container *corev1.Container, values v1beta1.Val
 	if _, specified := values.Data["runAsNonRoot"]; !specified && context.RunAsUser != nil && *context.RunAsUser == 0 {
 		context.RunAsNonRoot = boolPtr(false)
 	}
+	reconcileAllowPrivilegeEscalation(context, container.SecurityContext, values)
 	container.SecurityContext = context
+}
+
+// Honor explicit CR values. Otherwise retain an observed false when compatible,
+// without introducing a new default on containers that leave the field unset.
+func reconcileAllowPrivilegeEscalation(desired, previous *corev1.SecurityContext, values v1beta1.Values) {
+	if desired == nil || values.Data["allowPrivilegeEscalation"] != nil {
+		return
+	}
+	if requiresPrivilegeEscalation(desired) {
+		if desired.AllowPrivilegeEscalation != nil && !*desired.AllowPrivilegeEscalation {
+			desired.AllowPrivilegeEscalation = nil
+		}
+		return
+	}
+	if desired.AllowPrivilegeEscalation == nil &&
+		previous != nil && previous.AllowPrivilegeEscalation != nil && !*previous.AllowPrivilegeEscalation {
+		desired.AllowPrivilegeEscalation = boolPtr(false)
+	}
+}
+
+func requiresPrivilegeEscalation(context *corev1.SecurityContext) bool {
+	if context.Privileged != nil && *context.Privileged {
+		return true
+	}
+	if context.Capabilities != nil {
+		for _, capability := range context.Capabilities.Add {
+			if capability == "SYS_ADMIN" || capability == "CAP_SYS_ADMIN" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var (
