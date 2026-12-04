@@ -230,6 +230,7 @@ func (c *DeployControllerBizUtilImpl) CreateDeploy(ctx context.Context, mc v1bet
 	deploy.Spec.ProgressDeadlineSeconds = int32Ptr(oneMonthSeconds)
 	deploy.Spec.MinReadySeconds = 30
 
+	recordExplicitEscalation(deploy, explicitEscalationContainers(updater))
 	return c.cli.Create(ctx, deploy)
 }
 
@@ -733,6 +734,7 @@ func (c *DeployControllerBizUtilImpl) PrepareNewRollout(ctx context.Context, mc 
 	currentGroupIdStr := labelHelper.GetLabelGroupID(c.component.Name, currentDeployment)
 	logger.Info("stage 1: updateDeployTemplate")
 	updatePodTemplateTwoDeployMode(ctx, c.component, currentDeployment, podTemplate)
+	recordExplicitEscalation(currentDeployment, explicitEscalationContainers(newMilvusDeploymentUpdater(mc, nil, c.component)))
 	c.RenewDeployAnnotation(ctx, mc, currentDeployment)
 	err := c.cli.Update(ctx, currentDeployment)
 	if err != nil {

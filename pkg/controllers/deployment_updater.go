@@ -184,7 +184,7 @@ func updateDeployment(deployment *appsv1.Deployment, updater deploymentUpdater) 
 	}
 	isStopped := getDeployReplicas(deployment) == 0
 	forceUpdateAll := isCreating || isStopped
-	updatePodTemplate(updater, &deployment.Spec.Template, appLabels, forceUpdateAll)
+	updateWorkloadPodTemplate(updater, deployment, &deployment.Spec.Template, appLabels, forceUpdateAll)
 	return nil
 }
 
@@ -196,7 +196,10 @@ func updatePodTemplate(
 	appLabels map[string]string,
 	forceUpdateAll bool,
 ) {
-	currentTemplate := template.DeepCopy()
+	renderPodTemplate(updater, template, template.DeepCopy(), appLabels, forceUpdateAll)
+}
+
+func renderPodTemplate(updater deploymentUpdater, template, currentTemplate *corev1.PodTemplateSpec, appLabels map[string]string, forceUpdateAll bool) {
 
 	updatePodMeta(template, appLabels, updater)
 	updateInitContainers(template, updater)
@@ -286,11 +289,7 @@ func updateInitContainers(template *corev1.PodTemplateSpec, updater deploymentUp
 	if len(initContainers) > 0 {
 		for _, c := range initContainers {
 			fillContainerDefaultValues(&c)
-			if i := GetContainerIndex(template.Spec.InitContainers, c.Name); i >= 0 {
-				template.Spec.InitContainers[i] = c
-			} else {
-				template.Spec.InitContainers = append(template.Spec.InitContainers, c)
-			}
+			template.Spec.InitContainers = updateDeclaredContainer(template.Spec.InitContainers, c)
 		}
 	}
 }
@@ -299,15 +298,40 @@ func updateConfigContainer(template *corev1.PodTemplateSpec, updater deploymentU
 	configContainerIdx := GetContainerIndex(template.Spec.InitContainers, configContainerName)
 	spec := updater.GetMilvus().Spec
 	mergedComSpec := updater.GetMergedComponentSpec()
-	resources := configContainerResources(mergedComSpec, updater.GetInitContainers())
+	initContainers := updater.GetInitContainers()
+	resources := configContainerResources(mergedComSpec, initContainers)
 	if configContainerIdx < 0 {
-		var container = new(corev1.Container)
-		if len(template.Spec.InitContainers) < 1 {
-			template.Spec.InitContainers = []corev1.Container{}
+		template.Spec.InitContainers = append(template.Spec.InitContainers, corev1.Container{})
+		configContainerIdx = len(template.Spec.InitContainers) - 1
+	}
+	container := &template.Spec.InitContainers[configContainerIdx]
+	renderInitContainer(container, spec.Com.ToolImage, mergedComSpec.SecurityContext, resources)
+	// The full render can run after the user's config init-container override.
+	// Preserve an explicit escalation choice with the same precedence here.
+	for _, c := range initContainers {
+		if c.Name == configContainerName && c.SecurityContext != nil && c.SecurityContext.AllowPrivilegeEscalation != nil {
+			// Apply the explicitly declared privilege mode alongside escalation.
+			// Otherwise a valid nonprivileged override can be combined with
+			// privileged=true or SYS_ADMIN inherited from the component.
+			override := c.SecurityContext.DeepCopy()
+			sc := container.SecurityContext
+			sc.AllowPrivilegeEscalation = override.AllowPrivilegeEscalation
+			if override.Privileged != nil {
+				sc.Privileged = override.Privileged
+			}
+			if override.Capabilities != nil {
+				if sc.Capabilities == nil {
+					sc.Capabilities = override.Capabilities
+				} else {
+					if override.Capabilities.Add != nil {
+						sc.Capabilities.Add = override.Capabilities.Add
+					}
+					if override.Capabilities.Drop != nil {
+						sc.Capabilities.Drop = override.Capabilities.Drop
+					}
+				}
+			}
 		}
-		template.Spec.InitContainers = append(template.Spec.InitContainers, *renderInitContainer(container, spec.Com.ToolImage, mergedComSpec.SecurityContext, resources))
-	} else {
-		renderInitContainer(&template.Spec.InitContainers[configContainerIdx], spec.Com.ToolImage, mergedComSpec.SecurityContext, resources)
 	}
 }
 
@@ -627,11 +651,7 @@ func updateSidecars(template *corev1.PodTemplateSpec, updater deploymentUpdater)
 	sidecars := updater.GetSideCars()
 	if len(sidecars) > 0 {
 		for _, c := range sidecars {
-			if i := GetContainerIndex(template.Spec.Containers, c.Name); i >= 0 {
-				template.Spec.Containers[i] = c
-			} else {
-				template.Spec.Containers = append(template.Spec.Containers, c)
-			}
+			template.Spec.Containers = updateDeclaredContainer(template.Spec.Containers, c)
 		}
 	}
 }
