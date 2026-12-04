@@ -126,7 +126,7 @@ func kafkaSecretEnv(refs KafkaSecretRefs) []corev1.EnvVar {
 
 // Called for creation and updates of all workload kinds, targeting only Milvus.
 // Remove only operator-owned volumes/mounts, including the old password overlay.
-func injectKafkaSecretsIntoTemplate(t, previous *corev1.PodTemplateSpec, mc *v1.Milvus, component string, userVolumes []v1.Values) {
+func injectKafkaSecretsIntoTemplate(t, previous *corev1.PodTemplateSpec, mc *v1.Milvus, component string, userSpec ComponentSpec) {
 	idx := GetContainerIndex(t.Spec.Containers, component)
 	if idx < 0 {
 		return
@@ -139,7 +139,7 @@ func injectKafkaSecretsIntoTemplate(t, previous *corev1.PodTemplateSpec, mc *v1.
 	// User-declared volumes belong to the user, even when their names match
 	// the names used by older versions of this feature.
 	userNames := map[string]bool{}
-	for _, volume := range userVolumes {
+	for _, volume := range userSpec.Volumes {
 		if name, ok := volume.Data["name"].(string); ok {
 			userNames[name] = true
 		}
@@ -172,8 +172,11 @@ func injectKafkaSecretsIntoTemplate(t, previous *corev1.PodTemplateSpec, mc *v1.
 	for userNames[volumeName] {
 		volumeName += "-operator"
 	}
-	delete(t.Annotations, "checksum/kafka-passwords")
-	delete(t.Annotations, "checksum/kafka-ssl")
+	for _, key := range []string{"checksum/kafka-passwords", "checksum/kafka-ssl"} {
+		if _, declared := userSpec.PodAnnotations[key]; !declared {
+			delete(t.Annotations, key)
+		}
+	}
 	var sources []corev1.VolumeProjection
 	for _, item := range []struct {
 		ref  *SecretKeyRef

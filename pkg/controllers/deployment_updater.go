@@ -208,15 +208,21 @@ func renderPodTemplate(updater deploymentUpdater, template, currentTemplate *cor
 	updateMilvusContainer(template, updater, forceUpdateAll)
 	updateStorageCA(template, updater.GetMilvus(), updater.GetComponent().Name)
 	mc := updater.GetMilvus()
-	injectKafkaSecretsIntoTemplate(template, currentTemplate, mc, updater.GetComponent().Name, updater.GetMergedComponentSpec().Volumes)
+	injectKafkaSecretsIntoTemplate(template, currentTemplate, mc, updater.GetComponent().Name, updater.GetMergedComponentSpec())
 	updateSidecars(template, updater)
 	updateNetworkSettings(template, updater)
 
 	if updater.GetMilvus().Spec.Com.RunAsNonRoot {
+		// Keep the previous default on existing workloads. Adding an FSGroup
+		// merely because the operator was upgraded would restart their Pods.
+		var fsGroup *int64
+		if template.Spec.SecurityContext != nil {
+			fsGroup = template.Spec.SecurityContext.FSGroup
+		}
 		template.Spec.SecurityContext = &corev1.PodSecurityContext{
 			RunAsNonRoot: &updater.GetMilvus().Spec.Com.RunAsNonRoot,
 			RunAsUser:    int64Ptr(1000),
-			FSGroup:      int64Ptr(1000),
+			FSGroup:      fsGroup,
 		}
 	}
 
@@ -383,13 +389,6 @@ func updateUserDefinedVolumes(template *corev1.PodTemplateSpec, updater deployme
 		}
 	}
 
-	// External MQ still needs a writable local data directory in non-root mode.
-	// Keep an explicitly supplied data volume, including an existing PVC.
-	if builtInMq == nil && updater.GetMilvus().Spec.Com.RunAsNonRoot &&
-		GetVolumeIndex(userDefinedVolumes, MilvusDataVolumeName) < 0 {
-		userDefinedVolumes = append(userDefinedVolumes, emptyDirDataVolume())
-	}
-
 	for _, volume := range userDefinedVolumes {
 		addVolume(&template.Spec.Volumes, volume)
 	}
@@ -433,6 +432,7 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 	mergedComSpec := updater.GetMergedComponentSpec()
 
 	containerIdx := GetContainerIndex(template.Spec.Containers, updater.GetComponent().Name)
+	isCreating := containerIdx < 0
 	if containerIdx < 0 {
 		template.Spec.Containers = append(
 			template.Spec.Containers,
@@ -441,15 +441,37 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 		containerIdx = len(template.Spec.Containers) - 1
 	}
 	container := &template.Spec.Containers[containerIdx]
-	const layeredEnv = "MILVUS_OPERATOR_LAYERED_CONFIG"
-	previouslyLayered := false
+	previousImage := container.Image
+	hasLayeredConfig := false
 	for _, e := range container.Env {
-		if e.Name == layeredEnv && e.Value == "true" {
-			previouslyLayered = true
+		if e.Name == layeredConfigEnv {
+			hasLayeredConfig = true
 		}
 	}
 	container.Args = updater.GetArgs()
-	env := MergeEnvVar(updater.GetStorageEndpointEnv(), mergedComSpec.Env)
+	storageEnv := updater.GetStorageEndpointEnv()
+	if !isCreating && !forceUpdateImage {
+		// The service-link workaround was absent in older operators. Merely
+		// detecting a Service named minio must not roll an existing workload.
+		// Keep credential resolution and already-present port updates active.
+		hasMinioPort := false
+		for _, variable := range container.Env {
+			if variable.Name == "MINIO_PORT" {
+				hasMinioPort = true
+				break
+			}
+		}
+		if !hasMinioPort {
+			filtered := make([]corev1.EnvVar, 0, len(storageEnv))
+			for _, variable := range storageEnv {
+				if variable.Name != "MINIO_PORT" {
+					filtered = append(filtered, variable)
+				}
+			}
+			storageEnv = filtered
+		}
+	}
+	env := MergeEnvVar(storageEnv, mergedComSpec.Env)
 	env = MergeEnvVar(env, GetStorageSecretRefEnv(updater.GetSecretRef()))
 	env = MergeEnvVar(env, GetKafkaSecretRefEnv(updater.GetKafkaSecretRef()))
 	mc := updater.GetMilvus()
@@ -520,15 +542,11 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 	}
 
 	container.Resources = *mergedComSpec.Resources
-	version := ""
-	if container.Image == mergedComSpec.Image {
-		version = mergedComSpec.Version
-	}
-	layered := supportsLayeredConfig(container.Image, version)
-	container.Env = MergeEnvVar(container.Env, []corev1.EnvVar{{Name: layeredEnv, Value: strconv.FormatBool(layered)}})
-	if layered && !previouslyLayered {
-		// The new startup path requires the new script, including on existing CRs.
-		updateConfigContainer(template, updater)
+	// An unchanged legacy template must keep its startup path and tools image.
+	// Adopt the new default on creation, an explicit image/tool update, or a
+	// rollout already required by another Pod-template change (see below).
+	if isCreating || forceUpdateImage || hasLayeredConfig || previousImage != container.Image || updater.GetMilvus().Spec.Com.UpdateToolImage {
+		updateLayeredConfig(template, updater)
 	}
 
 	if mergedComSpec.SecurityContext.Data != nil {
@@ -538,6 +556,29 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 		}
 		mergedComSpec.SecurityContext.MustAsObj(&container.SecurityContext)
 		reconcileAllowPrivilegeEscalation(container.SecurityContext, previousContext, mergedComSpec.SecurityContext)
+	}
+}
+
+const layeredConfigEnv = "MILVUS_OPERATOR_LAYERED_CONFIG"
+
+func updateLayeredConfig(template *corev1.PodTemplateSpec, updater deploymentUpdater) {
+	container := &template.Spec.Containers[GetContainerIndex(template.Spec.Containers, updater.GetComponent().Name)]
+	previouslyLayered := false
+	for _, e := range container.Env {
+		if e.Name == layeredConfigEnv && e.Value == "true" {
+			previouslyLayered = true
+		}
+	}
+	mergedComSpec := updater.GetMergedComponentSpec()
+	version := ""
+	if container.Image == mergedComSpec.Image {
+		version = mergedComSpec.Version
+	}
+	layered := supportsLayeredConfig(container.Image, version)
+	container.Env = MergeEnvVar(container.Env, []corev1.EnvVar{{Name: layeredConfigEnv, Value: strconv.FormatBool(layered)}})
+	if layered && !previouslyLayered {
+		// The new startup path requires the new script, including on existing CRs.
+		updateConfigContainer(template, updater)
 	}
 }
 
@@ -570,7 +611,16 @@ func updateBuiltInVolumeMounts(template *corev1.PodTemplateSpec, updater deploym
 	if updater.GetKafkaSecretRef() != "" {
 		builtInVolumeMounts = append(builtInVolumeMounts, kafkaCAVolumeMount)
 	}
-	removeVolumeMounts(&container.VolumeMounts, MilvusConfigVolumeName)
+	// Remove obsolete config paths, but keep the current mount in its position.
+	// Removing and appending it on every render changes the Pod template order
+	// and can trigger an extra StatefulSet rollout after a storage rebuild.
+	mounts := container.VolumeMounts[:0]
+	for _, mount := range container.VolumeMounts {
+		if mount.Name != MilvusConfigVolumeName || mount.MountPath == configVolumeMount.MountPath {
+			mounts = append(mounts, mount)
+		}
+	}
+	container.VolumeMounts = mounts
 	for _, volumeMount := range builtInVolumeMounts {
 		addVolumeMount(&container.VolumeMounts, volumeMount)
 	}
@@ -579,8 +629,7 @@ func updateBuiltInVolumeMounts(template *corev1.PodTemplateSpec, updater deploym
 func getUserDefinedVolumeMounts(updater deploymentUpdater) []corev1.VolumeMount {
 	ret := updater.GetMergedComponentSpec().VolumeMounts
 	builtInMq := updater.GetMilvus().Spec.Dep.GetMilvusBuiltInMQ()
-	if builtInMq != nil || (updater.GetMilvus().Spec.Com.RunAsNonRoot &&
-		GetVolumeMountIndex(ret, dataVolumeMount().MountPath) < 0) {
+	if builtInMq != nil {
 		ret = append(ret, dataVolumeMount())
 	}
 	return ret
@@ -589,12 +638,27 @@ func getUserDefinedVolumeMounts(updater deploymentUpdater) []corev1.VolumeMount 
 func updateSomeFieldsOnlyWhenRolling(template *corev1.PodTemplateSpec, updater deploymentUpdater) {
 	// when perform rolling update
 	// we add some other perfered updates
+	updateLayeredConfig(template, updater)
+	updateNonRootDefaults(template, updater)
 	updateBuiltInVolumes(template, updater)
 	updateBuiltInVolumeMounts(template, updater)
 	updateConfigContainer(template, updater)
 	componentName := updater.GetComponent().Name
 	containerIdx := GetContainerIndex(template.Spec.Containers, updater.GetComponent().Name)
 	container := &template.Spec.Containers[containerIdx]
+	// Adopt newly introduced service-link defaults only alongside a rollout.
+	// Explicit CR environment variables take precedence over the generated port.
+	for _, variable := range updater.GetStorageEndpointEnv() {
+		if variable.Name != "MINIO_PORT" {
+			continue
+		}
+		for _, explicit := range updater.GetMergedComponentSpec().Env {
+			if explicit.Name == variable.Name {
+				variable = explicit
+			}
+		}
+		container.Env = MergeEnvVar(container.Env, []corev1.EnvVar{variable})
+	}
 	if componentName == ProxyName || componentName == StandaloneName {
 		template.Labels[v1beta1.ServiceLabel] = v1beta1.TrueStr
 	}
@@ -623,6 +687,25 @@ func updateSomeFieldsOnlyWhenRolling(template *corev1.PodTemplateSpec, updater d
 	// Respect an explicit user-configured value when provided.
 	if updater.GetMergedComponentSpec().TerminationGracePeriodSeconds == nil {
 		template.Spec.TerminationGracePeriodSeconds = int64Ptr(int64(oneMonthSeconds))
+	}
+}
+
+// These defaults were absent in older operators. Apply them only when a Pod
+// is being created or another change already requires replacing it.
+func updateNonRootDefaults(template *corev1.PodTemplateSpec, updater deploymentUpdater) {
+	if !updater.GetMilvus().Spec.Com.RunAsNonRoot {
+		return
+	}
+	template.Spec.SecurityContext.FSGroup = int64Ptr(1000)
+	if updater.GetMilvus().Spec.Dep.GetMilvusBuiltInMQ() != nil {
+		return
+	}
+	if GetVolumeIndex(template.Spec.Volumes, MilvusDataVolumeName) < 0 {
+		addVolume(&template.Spec.Volumes, emptyDirDataVolume())
+	}
+	if GetVolumeMountIndex(updater.GetMergedComponentSpec().VolumeMounts, dataVolumeMount().MountPath) < 0 {
+		container := &template.Spec.Containers[GetContainerIndex(template.Spec.Containers, updater.GetComponent().Name)]
+		addVolumeMount(&container.VolumeMounts, dataVolumeMount())
 	}
 }
 

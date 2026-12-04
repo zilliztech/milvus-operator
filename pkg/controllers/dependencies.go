@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"strings"
@@ -163,8 +164,13 @@ func (c *clientRESTClientGetter) ToRawKubeConfigLoader() clientcmd.ClientConfig 
 }
 
 func IsPulsarChartPath(chartPath string) bool {
-	return chartPath == helm.GetChartPathByName(Pulsar)
+	return chartPath == helm.GetChartPathByName(values.Pulsar) ||
+		chartPath == helm.GetChartPathByName(values.PulsarV3)
 }
+
+// Stored only in Helm values to distinguish new installs from legacy releases
+// that may retain initialize=true long after their initialization completed.
+const pulsarInitializingValue = "milvusOperatorInitializing"
 
 // ReconcileHelm reconciles Helm releases
 func (l LocalHelmReconciler) Reconcile(ctx context.Context, request helm.ChartRequest, mc v1beta1.Milvus) error {
@@ -177,8 +183,12 @@ func (l LocalHelmReconciler) Reconcile(ctx context.Context, request helm.ChartRe
 
 	logger := ctrl.LoggerFrom(ctx)
 	if !exist {
-		if request.Chart == helm.GetChartPathByName(Pulsar) {
+		if IsPulsarChartPath(request.Chart) {
+			if request.Values == nil {
+				request.Values = map[string]interface{}{}
+			}
 			request.Values["initialize"] = true
+			request.Values[pulsarInitializingValue] = true
 		}
 		logger.Info("helm install values", "values", request.Values)
 		return helm.Install(cfg, request)
@@ -194,18 +204,33 @@ func (l LocalHelmReconciler) Reconcile(ctx context.Context, request helm.ChartRe
 		return err
 	}
 
-	if request.Chart == helm.GetChartPathByName(Pulsar) {
+	initialize := false
+	initializationComplete := false
+	if IsPulsarChartPath(request.Chart) {
+		// Both charts render initialization Jobs only on install or when
+		// initialize is true. Preserve them across retries, then durably finish
+		// initialization once Pulsar is ready. Legacy releases lack our marker:
+		// leave them unchanged and never reinitialize them during an upgrade.
+		initialize, _ = vals[pulsarInitializingValue].(bool)
+		initializationComplete = initialize && IsMilvusConditionTrueByType(mc.Status.Conditions, v1beta1.MsgStreamReady)
+		initialize = initialize && !initializationComplete
+		vals = maps.Clone(vals)
 		delete(vals, "initialize")
+		delete(vals, pulsarInitializingValue)
 	}
 
 	deepEqual := reflect.DeepEqual(vals, request.Values)
 	needUpdate := helm.NeedUpdate(status)
-	if deepEqual && !needUpdate {
+	if deepEqual && !needUpdate && !initializationComplete {
 		return nil
 	}
 
-	if request.Chart == helm.GetChartPathByName(Pulsar) {
-		request.Values["initialize"] = false
+	if IsPulsarChartPath(request.Chart) {
+		if request.Values == nil {
+			request.Values = map[string]interface{}{}
+		}
+		request.Values["initialize"] = initialize
+		request.Values[pulsarInitializingValue] = initialize
 	}
 
 	logger.Info("update helm", "namespace", request.Namespace, "release", request.ReleaseName, "needUpdate", needUpdate, "deepEqual", deepEqual)

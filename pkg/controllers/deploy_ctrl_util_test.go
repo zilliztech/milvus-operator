@@ -88,6 +88,9 @@ func TestDeployControllerBizUtilImpl_GetOldDeploy(t *testing.T) {
 		}
 		mockcli.EXPECT().List(ctx, gomock.Any(), client.InNamespace(mc.Namespace), gomock.Any()).
 			DoAndReturn(func(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+				for i := range deploys {
+					deploys[i].OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
+				}
 				list.(*appsv1.DeploymentList).Items = deploys
 				return nil
 			})
@@ -103,6 +106,9 @@ func TestDeployControllerBizUtilImpl_GetOldDeploy(t *testing.T) {
 		v1beta1.Labels().SetGroupID(DataNodeName, deploys[0].Labels, 0)
 		mockcli.EXPECT().List(ctx, gomock.Any(), client.InNamespace(mc.Namespace), gomock.Any()).
 			DoAndReturn(func(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+				for i := range deploys {
+					deploys[i].OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
+				}
 				list.(*appsv1.DeploymentList).Items = deploys
 				return nil
 			})
@@ -117,6 +123,9 @@ func TestDeployControllerBizUtilImpl_GetOldDeploy(t *testing.T) {
 		}
 		mockcli.EXPECT().List(ctx, gomock.Any(), client.InNamespace(mc.Namespace), gomock.Any()).
 			DoAndReturn(func(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+				for i := range deploys {
+					deploys[i].OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
+				}
 				list.(*appsv1.DeploymentList).Items = deploys
 				return nil
 			})
@@ -145,6 +154,7 @@ func TestDeployControllerBizUtilImpl_GetDeploys(t *testing.T) {
 	})
 
 	deploy := appsv1.Deployment{}
+	deploy.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
 	deploy.Labels = map[string]string{}
 	v1beta1.Labels().SetGroupID(DataNodeName, deploy.Labels, 0)
 	t.Run("more than 2 deploy", func(t *testing.T) {
@@ -231,6 +241,9 @@ func TestDeployControllerBizUtilImpl_GetDeploys(t *testing.T) {
 		}
 		deploys[0].Labels = map[string]string{}
 		deploys[1].Labels = map[string]string{}
+		for i := range deploys {
+			deploys[i].OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
+		}
 		v1beta1.Labels().SetGroupID(DataNodeName, deploys[0].Labels, 0)
 		v1beta1.Labels().SetGroupID(DataNodeName, deploys[1].Labels, 1)
 		mockcli.EXPECT().List(ctx, gomock.Any(), client.InNamespace(mc.Namespace), gomock.Any()).
@@ -265,6 +278,7 @@ func TestDeployControllerBizUtilImpl_GetDeploysByDeploymentGroup(t *testing.T) {
 				Name:   "mc-milvus-querynode-" + groupName,
 				Labels: NewComponentAppLabels(mc.Name, QueryNodeName),
 			}}
+			deployment.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
 			deployment.Labels[v1beta1.DeploymentGroupLabel] = groupName
 			v1beta1.Labels().SetGroupID(QueryNodeName, deployment.Labels, slot)
 			deployment.Name += "-" + deployment.Labels[v1beta1.GetComponentGroupIdLabel(QueryNodeName)]
@@ -308,6 +322,7 @@ func TestDeployControllerBizImpl_HandleCreateRestoresStandby(t *testing.T) {
 				Name:   formatComponentDeployName(mc, component, tc.currentGroupID),
 				Labels: NewComponentAppLabels(mc.Name, component.Name),
 			}}
+			current.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(&mc, v1beta1.GroupVersion.WithKind("Milvus"))}
 			v1beta1.Labels().SetGroupID(component.Name, current.Labels, tc.currentGroupID)
 			current.Spec.Replicas = int32Ptr(1)
 

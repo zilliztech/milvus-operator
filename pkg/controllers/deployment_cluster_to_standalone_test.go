@@ -18,6 +18,9 @@ func newDeployment(name, component string, ready bool, replicas *int32) appsv1.D
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: "ns",
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: v1beta1.GroupVersion.String(), Kind: "Milvus", Name: "mc", UID: "cleanup-owner", Controller: boolPtr(true),
+			}},
 			Labels: map[string]string{
 				AppLabelInstance:  "mc",
 				AppLabelComponent: component,
@@ -50,6 +53,7 @@ func mockListDeployments(deployments []appsv1.Deployment) func(interface{}, inte
 
 func TestMilvusReconciler_ReconcileDeploymentClusterToStandalone(t *testing.T) {
 	env := newTestEnv(t)
+	env.Inst.UID = "cleanup-owner"
 	defer env.checkMocks()
 	r := env.Reconciler
 	mockClient := env.MockClient
