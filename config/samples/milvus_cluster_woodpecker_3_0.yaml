@@ -1,0 +1,14 @@
+# This is a sample to deploy a Milvus 3.0 cluster with woodpecker message stream.
+apiVersion: milvus.io/v1beta1
+kind: Milvus
+metadata:
+  name: my-release
+  labels:
+    app: milvus
+spec:
+  mode: cluster
+  components:
+    image: milvusdb/milvus:v3.0.6
+  config: {}
+  dependencies:
+    msgStreamType: woodpecker
