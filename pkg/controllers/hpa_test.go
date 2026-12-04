@@ -10,6 +10,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -50,6 +51,43 @@ func TestReconcileHPAs(t *testing.T) {
 		err := r.ReconcileHPAs(ctx, mc)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "minReplicas")
+	})
+}
+
+func TestReconcileHPAsWithoutAutoscalingV2(t *testing.T) {
+	env := newTestEnv(t)
+	defer env.checkMocks()
+
+	mc := env.Inst
+	mc.Spec.Mode = v1beta1.MilvusModeCluster
+	mc.Spec.Com.Version = "2.6.25"
+	mc.Default()
+	noMatch := &meta.NoKindMatchError{
+		GroupKind:        autoscalingv2.SchemeGroupVersion.WithKind("HorizontalPodAutoscaler").GroupKind(),
+		SearchedVersions: []string{"v2"},
+	}
+
+	t.Run("unconfigured HPA does not block any component", func(t *testing.T) {
+		env.MockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(noMatch).Times(len(GetComponentsBySpec(mc.Spec)))
+
+		assert.NoError(t, env.Reconciler.ReconcileHPAs(env.ctx, mc))
+	})
+
+	t.Run("other cleanup errors still fail reconciliation", func(t *testing.T) {
+		env.MockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).Return(errHPATest)
+
+		assert.ErrorContains(t, env.Reconciler.ReconcileHPAs(env.ctx, mc), errHPATest.Error())
+	})
+
+	t.Run("configured HPA requires the API", func(t *testing.T) {
+		configured := mc.DeepCopy()
+		configured.Spec.Com.MixCoord = &v1beta1.MilvusMixCoord{}
+		configured.Spec.Com.MixCoord.HPA = &v1beta1.HPASpec{MaxReplicas: 2}
+		env.MockClient.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any()).Return(noMatch)
+
+		err := env.Reconciler.reconcileComponentHPA(env.ctx, *configured, MixCoord)
+		assert.True(t, meta.IsNoMatchError(err), "expected API discovery error, got %v", err)
 	})
 }
 

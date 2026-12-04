@@ -7,6 +7,7 @@ import (
 	"github.com/pkg/errors"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 
@@ -26,7 +27,16 @@ func (r *MilvusReconciler) ReconcileHPAs(ctx context.Context, mc v1beta1.Milvus)
 func (r *MilvusReconciler) reconcileComponentHPA(ctx context.Context, mc v1beta1.Milvus, component MilvusComponent) error {
 	hpaSpec := component.GetHPASpec(mc.Spec)
 
-	if hpaSpec == nil || isUpgradeStopping(mc) {
+	if hpaSpec == nil {
+		// 未配置 HPA 时，只需要清理可能残留的托管对象。旧集群可能没有
+		// autoscaling/v2，此时继续协调组件；权限或网络错误仍需返回。
+		err := r.deleteHPAIfExists(ctx, mc, component)
+		if meta.IsNoMatchError(err) {
+			return nil
+		}
+		return err
+	}
+	if isUpgradeStopping(mc) {
 		return r.deleteHPAIfExists(ctx, mc, component)
 	}
 
