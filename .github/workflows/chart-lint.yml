@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'charts/**'
+      - 'config/crd/**'
+      - 'config/helm/crds/**'
+      - 'hack/helm-crd-webhook.awk'
+      - 'test/helm_crd_webhook.py'
+      - 'Makefile'
       - '.github/workflows/chart-lint.yml'
 
 permissions:
@@ -28,6 +33,14 @@ jobs:
 
       - name: Set up chart-testing
         uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
+
+      - name: Verify generated CRDs and webhook configuration
+        run: |
+          make charts/milvus-operator/templates/crds.yaml
+          git diff --exit-code -- charts/milvus-operator/templates/crds.yaml
+          python3 -m venv "$RUNNER_TEMP/helm-crd-test"
+          "$RUNNER_TEMP/helm-crd-test/bin/pip" install PyYAML
+          "$RUNNER_TEMP/helm-crd-test/bin/python" test/helm_crd_webhook.py
 
       - name: Run chart-testing (lint)
         run: ct lint --all --config ct.yaml

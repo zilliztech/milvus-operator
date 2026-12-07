@@ -2,6 +2,7 @@ cert-manager:
   enabled: false
   fullnameOverride: "cert-manager"
 
+# enableWebhook -- Enable admission webhooks and serve the legacy milvus.io/v1alpha1 Milvus API.
 enableWebhook: false
 
 # Default values for milvus-operator.

@@ -382,11 +382,11 @@ $(CHARTS_DIRECTORY)/milvus-operator-$(VERSION).tgz: $(CHART_MILVUS_OPERATOR)/tem
 		--app-version $(VERSION) \
 		--destination $(CHARTS_DIRECTORY)
 
-$(CHART_MILVUS_OPERATOR)/templates/crds.yaml: kustomize config/crd/bases
+$(CHART_MILVUS_OPERATOR)/templates/crds.yaml: kustomize hack/helm-crd-webhook.awk config/crd/bases
 	echo '{{- /* $(DO_NOT_EDIT) */ -}}' > '$@'
 	echo '{{- if .Values.installCRDs }}' >> '$@'
 	$(KUSTOMIZE) build config/helm/crds/ | \
-	sed "s/'\({{[^}}]*}}\)'/\1/g">> '$@'
+	sed "s/'\({{[^}}]*}}\)'/\1/g" | awk -f hack/helm-crd-webhook.awk >> '$@'
 	echo '{{- end -}}' >> '$@'
 
 $(CHART_TEMPLATE_PATH)/role.yaml: kustomize $(wildcard config/helm/rbac/*) $(wildcard config/rbac/*)
