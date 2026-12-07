@@ -13582,6 +13582,7 @@ spec:
     singular: milvus
   scope: Namespaced
   versions:
+  {{- if .Values.enableWebhook }}
   - name: v1alpha1
     schema:
       openAPIV3Schema:
@@ -14922,6 +14923,7 @@ spec:
     storage: false
     subresources:
       status: {}
+  {{- end }}
   - additionalPrinterColumns:
     - description: Milvus mode
       jsonPath: .spec.mode

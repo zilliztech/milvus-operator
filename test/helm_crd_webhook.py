@@ -24,6 +24,12 @@ class ConversionWebhookTest(unittest.TestCase):
     def test_disabled_by_default(self):
         objects = render()
         self.assertEqual(objects[self.crd]["spec"]["conversion"], {"strategy": "None"})
+        versions = {v["name"]: v for v in objects[self.crd]["spec"]["versions"]}
+        self.assertNotIn("v1alpha1", versions)
+        self.assertIs(versions["v1beta1"]["served"], True)
+        self.assertIs(versions["v1beta1"]["storage"], True)
+        cluster = objects["CustomResourceDefinition", "milvusclusters.milvus.io"]
+        self.assertTrue(any(v["name"] == "v1alpha1" and v["served"] for v in cluster["spec"]["versions"]))
         self.assertNotIn(("Service", self.service), objects)
         for (kind, name), obj in objects.items():
             if kind == "CustomResourceDefinition":
@@ -32,6 +38,7 @@ class ConversionWebhookTest(unittest.TestCase):
     def test_enabled(self):
         objects = render("--set", "enableWebhook=true")
         crd = objects[self.crd]
+        self.assertTrue(any(v["name"] == "v1alpha1" and v["served"] for v in crd["spec"]["versions"]))
         conversion = crd["spec"]["conversion"]
         self.assertEqual(conversion["strategy"], "Webhook")
         ref = conversion["webhook"]["clientConfig"]["service"]

@@ -42,6 +42,14 @@ helm upgrade -n milvus-operator milvus-operator --reuse-values \
   https://github.com/zilliztech/milvus-operator/releases/download/milvus-operator-1.3.14/milvus-operator-1.3.14.tgz
 ```
 
+The default chart and raw manifest serve `Milvus` at `milvus.io/v1beta1`. If any clients still use
+`Milvus` at `milvus.io/v1alpha1`, enable the conversion webhook with `--set enableWebhook=true`
+and configure cert-manager. Before turning the webhook off on an existing installation, check
+`kubectl get crd milvuses.milvus.io -o jsonpath='{.status.storedVersions}'`. If this lists
+`v1alpha1`, keep the webhook enabled until you have migrated the stored objects to `v1beta1`
+and [updated the CRD's storage version status](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definition-versioning/#upgrade-existing-objects-to-a-new-stored-version).
+Kubernetes rejects the CRD update if it would remove a version still listed in that status.
+
 ## Delete operator
 Delete the milvus operator stack by helm
 
