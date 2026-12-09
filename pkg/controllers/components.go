@@ -858,6 +858,10 @@ func MergeComponentSpec(src, dst ComponentSpec) ComponentSpec {
 		dst.SchedulerName = src.SchedulerName
 	}
 
+	if len(src.RuntimeClassName) > 0 {
+		dst.RuntimeClassName = src.RuntimeClassName
+	}
+
 	if len(src.NodeSelector) > 0 {
 		dst.NodeSelector = src.NodeSelector
 	}

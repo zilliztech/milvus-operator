@@ -346,6 +346,12 @@ func updateScheduleSpec(template *corev1.PodTemplateSpec, updater deploymentUpda
 	if len(mergedComSpec.SchedulerName) > 0 {
 		template.Spec.SchedulerName = mergedComSpec.SchedulerName
 	}
+	if mergedComSpec.RuntimeClassName != "" {
+		runtimeClassName := mergedComSpec.RuntimeClassName
+		template.Spec.RuntimeClassName = &runtimeClassName
+	} else {
+		template.Spec.RuntimeClassName = nil
+	}
 	template.Spec.Affinity = mergedComSpec.Affinity
 	template.Spec.Tolerations = mergedComSpec.Tolerations
 	template.Spec.TopologySpreadConstraints = mergedComSpec.TopologySpreadConstraints
