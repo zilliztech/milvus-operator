@@ -202,6 +202,11 @@ func updatePodTemplate(
 func renderPodTemplate(updater deploymentUpdater, template, currentTemplate *corev1.PodTemplateSpec, appLabels map[string]string, forceUpdateAll bool) {
 
 	updatePodMeta(template, appLabels, updater)
+	if checksum := updater.GetMilvus().GetAnnotations()[obcStorageSecretChecksumAnnotation]; checksum != "" {
+		template.Annotations[obcStorageSecretChecksumAnnotation] = checksum
+	} else {
+		delete(template.Annotations, obcStorageSecretChecksumAnnotation)
+	}
 	updateInitContainers(template, updater)
 	updateUserDefinedVolumes(template, updater)
 	updateScheduleSpec(template, updater)
