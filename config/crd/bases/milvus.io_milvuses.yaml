@@ -977,6 +977,8 @@ spec:
                 type: object
               runWithSubProcess:
                 type: boolean
+              runtimeClassName:
+                type: string
               schedulerName:
                 type: string
               securityContext:
@@ -2476,6 +2478,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -3279,6 +3283,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -4700,6 +4706,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -5625,6 +5633,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -6424,6 +6434,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -7240,6 +7252,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -8714,6 +8728,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -9537,6 +9553,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -10958,6 +10976,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -11816,6 +11836,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -11970,6 +11992,8 @@ spec:
                     type: boolean
                   runWithSubProcess:
                     type: boolean
+                  runtimeClassName:
+                    type: string
                   schedulerName:
                     type: string
                   securityContext:
@@ -12660,6 +12684,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:
@@ -14108,6 +14134,8 @@ spec:
                         type: object
                       runWithSubProcess:
                         type: boolean
+                      runtimeClassName:
+                        type: string
                       schedulerName:
                         type: string
                       securityContext:

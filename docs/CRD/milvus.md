@@ -44,6 +44,10 @@ The global configuration's for all 9 types of components which can be override b
 - `env` includes custom environment variables.
 - `nodeSelector` & `tolerations` controll which k8s nodes the milvus work loads should be scheduled to.
 - `resources`: compute resources required by each component
+- `runtimeClassName`: optional name of an existing Kubernetes RuntimeClass for Milvus pods.
+  A non-empty component-level value overrides the global value; an omitted or empty component-level value inherits it.
+  When neither is set, the pod template uses the default runtime (no RuntimeClass is specified).
+  The RuntimeClass and its runtime handler must already be configured in the cluster.
 
 Components global configurations example:
 ``` yaml

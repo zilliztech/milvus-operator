@@ -90,6 +90,10 @@ type ComponentSpec struct {
 	// +kubebuilder:validation:Optional
 	SchedulerName string `json:"schedulerName,omitempty"`
 
+	// RuntimeClassName specifies the Kubernetes RuntimeClass to use for the component pods.
+	// +kubebuilder:validation:Optional
+	RuntimeClassName string `json:"runtimeClassName,omitempty"`
+
 	// +kubebuilder:validation:Optional
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
