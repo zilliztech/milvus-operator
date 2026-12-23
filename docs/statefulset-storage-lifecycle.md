@@ -184,6 +184,29 @@ beyond the operator's one intentional replacement. Monitor real queries througho
 the operation. No files are copied from an old filesystem to a new PVC, and
 detaching storage still requires usable local storage for mmap, DiskANN and caches.
 
+## Single QueryNode StatefulSet rollouts
+
+When a cluster has one QueryNode, changing its CPU, memory or image can leave
+the old Pod waiting for a handoff peer. Kubernetes cannot create the new Pod at
+the same ordinal until the old one exits. For a template change that keeps one
+ungrouped QueryNode at one replica, the operator uses the same **60-second
+termination grace** and optional override as a storage rebuild.
+
+The operator saves the new template with `OnDelete` and records the old Pod UID
+on the StatefulSet. Once the StatefulSet controller observes the new generation,
+the operator deletes only that Pod, provided its revision still needs updating.
+It restores `RollingUpdate` when the old Pod starts terminating, disappears,
+is replaced or already matches the target revision. The Pod template retains
+its original termination grace. Installing a new operator alone does not start
+this rollout.
+
+This applies only to Pods using the operator's default 30-day grace. Explicit
+component or global `terminationGracePeriodSeconds` settings take precedence.
+Multi-replica, grouped, manual and autoscaled workloads keep native rolling
+updates. Scaling alone does not use the replacement deadline. Expect a query
+interruption until the replacement has loaded the collection. To allow handoff,
+scale out and verify capacity before changing the template.
+
 ## Workload conversion and retired-group cleanup
 
 Deployment/StatefulSet conversion and group split/merge/rename replace workload
@@ -199,8 +222,8 @@ the affected workload identities; this default does not make them sequential.
 
 ### Rebuild without releasing loaded collections
 
-QueryNode STS disk attach/detach, Deployment/StatefulSet conversion and
-retired StatefulSet group cleanup all use a 60-second termination limit without configuration.
+QueryNode storage changes, workload conversions, retired group cleanup and
+eligible single-QueryNode rollouts share a 60-second termination limit.
 Use this optional annotation on the **Milvus CR** to override the shared default:
 
 ```yaml
@@ -214,8 +237,8 @@ range). An invalid value blocks the QueryNode replacement before deleting its
 workload; sequential migration validates it before acquiring the migration lock.
 This uses existing Kubernetes metadata and needs no CRD schema change.
 
-When an override is needed, configure the annotation **before starting the storage
-change, workload conversion or group change**. Otherwise the default applies.
+When an override is needed, configure the annotation **before starting the
+replacement**. Otherwise the default applies.
 For sequential storage changes, the operator orphans the STS,
 lets its replacement adopt the running Pods, and applies the deadline only to the
 one Pod selected for replacement after the Ready checks pass. For workload
@@ -247,12 +270,10 @@ is not proof that all queries have recovered. Check representative searches and
 queries after the replacement. Local cache rebuild time and disk provisioning
 time are additional to Pod termination.
 
-The annotation applies to QueryNode sequential STS disk attach/detach,
-Deployment -> STS conversion, STS -> Deployment conversion and retired StatefulSet/group
-cleanup. It does not affect DataNode/IndexNode, ordinary rolling updates, replica
-scaling, or size-only PVC expansion. Paused components do not advance this workflow.
-Removing the annotation restores the 60-second default for future deletions in
-all three replacement paths; it does not disable bounded termination.
+The annotation does not affect DataNode/IndexNode, native rolling updates,
+replica scaling or size-only PVC expansion. Paused components do not advance
+this workflow. Removing the annotation restores the 60-second default for
+future controlled replacements.
 It cannot undo a deletion deadline already applied. A whole Milvus CR deletion
 uses its existing shutdown path, not this replacement-specific policy.
 

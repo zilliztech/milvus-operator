@@ -117,12 +117,19 @@ func (r *MilvusReconciler) ReconcileComponentStatefulSet(
 	if !mc.Spec.Com.Paused && !component.GetComponentSpec(mc.Spec).Paused {
 		storage.removeMounts(cur)
 	}
+	if err := r.reconcileSingleQueryNodeRollout(ctx, mc, component, old, cur); err != nil {
+		return err
+	}
 
 	if !IsEqual(old, cur) {
 		diff := util.DiffStr(old, cur)
 		ctrl.LoggerFrom(ctx).Info("Update StatefulSet", "diff", string(diff))
 		if err := r.Update(ctx, cur); err != nil {
 			return err
+		}
+		// StatefulSet updates are not watched by the Milvus controller.
+		if cur.Annotations[queryNodeRolloutPodUID] != "" && !statefulSetCleanupPaused(mc, component) {
+			return ErrRequeue
 		}
 	}
 
