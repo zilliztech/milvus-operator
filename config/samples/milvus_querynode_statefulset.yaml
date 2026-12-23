@@ -45,8 +45,9 @@ metadata:
   # Omitting this annotation uses 15 seconds. It does not change termination grace.
   # annotations:
   #   milvus.io/statefulset-storage-ready-seconds: "15"
-  # QueryNode attach/detach, Deployment/STS conversion and retired STS/group cleanup
-  # all default to 60 seconds for termination; no annotation is required.
+  # QueryNode attach/detach, Deployment/STS conversion, retired group cleanup
+  # and single QueryNode STS rollouts with default grace use 60 seconds for
+  # termination. Grouped, manual and autoscaled rollouts keep native behavior.
   # Optional override under annotations (set before starting the operation):
   #   milvus.io/querynode-rebuild-grace-period-seconds: "120"
   # Each selected old QueryNode has bounded termination, including single-node
