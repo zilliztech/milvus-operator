@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -447,13 +448,6 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 		containerIdx = len(template.Spec.Containers) - 1
 	}
 	container := &template.Spec.Containers[containerIdx]
-	previousImage := container.Image
-	hasLayeredConfig := false
-	for _, e := range container.Env {
-		if e.Name == layeredConfigEnv {
-			hasLayeredConfig = true
-		}
-	}
 	container.Args = updater.GetArgs()
 	storageEnv := updater.GetStorageEndpointEnv()
 	if !isCreating && !forceUpdateImage {
@@ -477,7 +471,12 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 			storageEnv = filtered
 		}
 	}
-	env := MergeEnvVar(storageEnv, mergedComSpec.Env)
+	// A conflicting CR env entry must not change the operator-managed startup
+	// mode before we decide whether the Pod needs to roll.
+	componentEnv := slices.DeleteFunc(slices.Clone(mergedComSpec.Env), func(e corev1.EnvVar) bool {
+		return e.Name == layeredConfigEnv
+	})
+	env := MergeEnvVar(storageEnv, componentEnv)
 	env = MergeEnvVar(env, GetStorageSecretRefEnv(updater.GetSecretRef()))
 	env = MergeEnvVar(env, GetKafkaSecretRefEnv(updater.GetKafkaSecretRef()))
 	mc := updater.GetMilvus()
@@ -548,13 +547,6 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 	}
 
 	container.Resources = *mergedComSpec.Resources
-	// An unchanged legacy template must keep its startup path and tools image.
-	// Adopt the new default on creation, an explicit image/tool update, or a
-	// rollout already required by another Pod-template change (see below).
-	if isCreating || forceUpdateImage || hasLayeredConfig || previousImage != container.Image || updater.GetMilvus().Spec.Com.UpdateToolImage {
-		updateLayeredConfig(template, updater)
-	}
-
 	if mergedComSpec.SecurityContext.Data != nil {
 		previousContext := container.SecurityContext.DeepCopy()
 		if container.SecurityContext == nil {
@@ -567,25 +559,14 @@ func updateMilvusContainer(template *corev1.PodTemplateSpec, updater deploymentU
 
 const layeredConfigEnv = "MILVUS_OPERATOR_LAYERED_CONFIG"
 
-func updateLayeredConfig(template *corev1.PodTemplateSpec, updater deploymentUpdater) {
-	container := &template.Spec.Containers[GetContainerIndex(template.Spec.Containers, updater.GetComponent().Name)]
-	previouslyLayered := false
-	for _, e := range container.Env {
-		if e.Name == layeredConfigEnv && e.Value == "true" {
-			previouslyLayered = true
-		}
-	}
-	mergedComSpec := updater.GetMergedComponentSpec()
+func updateLayeredConfig(container *corev1.Container, mergedComSpec ComponentSpec) {
+	// An ordered upgrade may still be waiting to apply the target image.
 	version := ""
 	if container.Image == mergedComSpec.Image {
 		version = mergedComSpec.Version
 	}
 	layered := supportsLayeredConfig(container.Image, version)
 	container.Env = MergeEnvVar(container.Env, []corev1.EnvVar{{Name: layeredConfigEnv, Value: strconv.FormatBool(layered)}})
-	if layered && !previouslyLayered {
-		// The new startup path requires the new script, including on existing CRs.
-		updateConfigContainer(template, updater)
-	}
 }
 
 // Explicit versions support custom tags/digests. Unknown versions keep legacy behavior.
@@ -642,23 +623,25 @@ func getUserDefinedVolumeMounts(updater deploymentUpdater) []corev1.VolumeMount 
 }
 
 func updateSomeFieldsOnlyWhenRolling(template *corev1.PodTemplateSpec, updater deploymentUpdater) {
-	// when perform rolling update
-	// we add some other perfered updates
-	updateLayeredConfig(template, updater)
 	updateNonRootDefaults(template, updater)
 	updateBuiltInVolumes(template, updater)
 	updateBuiltInVolumeMounts(template, updater)
 	updateConfigContainer(template, updater)
 	componentName := updater.GetComponent().Name
-	containerIdx := GetContainerIndex(template.Spec.Containers, updater.GetComponent().Name)
+	containerIdx := GetContainerIndex(template.Spec.Containers, componentName)
 	container := &template.Spec.Containers[containerIdx]
+	mergedComSpec := updater.GetMergedComponentSpec()
+
+	// Adopt the startup mode with the tools script, after deciding to roll.
+	updateLayeredConfig(container, mergedComSpec)
+
 	// Adopt newly introduced service-link defaults only alongside a rollout.
 	// Explicit CR environment variables take precedence over the generated port.
 	for _, variable := range updater.GetStorageEndpointEnv() {
 		if variable.Name != "MINIO_PORT" {
 			continue
 		}
-		for _, explicit := range updater.GetMergedComponentSpec().Env {
+		for _, explicit := range mergedComSpec.Env {
 			if explicit.Name == variable.Name {
 				variable = explicit
 			}
@@ -668,7 +651,7 @@ func updateSomeFieldsOnlyWhenRolling(template *corev1.PodTemplateSpec, updater d
 	if componentName == ProxyName || componentName == StandaloneName {
 		template.Labels[v1beta1.ServiceLabel] = v1beta1.TrueStr
 	}
-	updateProbes(container, updater.GetMergedComponentSpec())
+	updateProbes(container, mergedComSpec)
 	if componentName == ProxyName || componentName == StandaloneName {
 		// When the proxy or standalone receives a SIGTERM,
 		// will stop handling new requests immediately
@@ -691,7 +674,7 @@ func updateSomeFieldsOnlyWhenRolling(template *corev1.PodTemplateSpec, updater d
 	// so that when pod stuck on rolling, the service will still be available.
 	// We'll have enough time to find the root cause and handle it gracefully.
 	// Respect an explicit user-configured value when provided.
-	if updater.GetMergedComponentSpec().TerminationGracePeriodSeconds == nil {
+	if mergedComSpec.TerminationGracePeriodSeconds == nil {
 		template.Spec.TerminationGracePeriodSeconds = int64Ptr(int64(oneMonthSeconds))
 	}
 }

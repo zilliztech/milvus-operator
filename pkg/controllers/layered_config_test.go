@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,22 +73,91 @@ func TestLayeredContainerTransition(t *testing.T) {
 	updater := newMilvusDeploymentUpdater(*mc, env.Reconciler.Scheme, MilvusStandalone)
 	updater.storageEndpointEnv = GetStorageSecretRefEnv(updater.GetSecretRef())
 	template := &corev1.PodTemplateSpec{}
-	updateMilvusContainer(template, updater, true)
+	updatePodTemplate(updater, template, map[string]string{}, true)
 	require.Len(t, template.Spec.InitContainers, 1)
 	seen := map[string]bool{}
 	for _, e := range template.Spec.Containers[0].Env {
 		assert.False(t, seen[e.Name], "duplicate environment variable %s", e.Name)
 		seen[e.Name] = true
 	}
-	assert.Contains(t, template.Spec.Containers[0].Env, corev1.EnvVar{Name: "MILVUS_OPERATOR_LAYERED_CONFIG", Value: "true"})
+	assert.Contains(t, template.Spec.Containers[0].Env, corev1.EnvVar{Name: layeredConfigEnv, Value: "true"})
 	first := template.DeepCopy()
-	updateMilvusContainer(template, updater, true)
+	updatePodTemplate(updater, template, map[string]string{}, false)
 	assert.Equal(t, first, template, "reconcile must be idempotent")
+
 	mc.Spec.Com.Image = "milvus:v2.4.23"
 	mc.Spec.Com.Version = "2.4.23"
+	mc.Spec.Com.ImageUpdateMode = v1beta1.ImageUpdateModeAll
 	updater = newMilvusDeploymentUpdater(*mc, env.Reconciler.Scheme, MilvusStandalone)
-	updateMilvusContainer(template, updater, true)
-	assert.Contains(t, template.Spec.Containers[0].Env, corev1.EnvVar{Name: "MILVUS_OPERATOR_LAYERED_CONFIG", Value: "false"})
+	updatePodTemplate(updater, template, map[string]string{}, false)
+	assert.Contains(t, template.Spec.Containers[0].Env, corev1.EnvVar{Name: layeredConfigEnv, Value: "false"})
+
+	// An unrelated rollout while the image upgrade is blocked must use the retained image.
+	mc.Spec.Com.EnableRollingUpdate = boolPtr(true)
+	mc.Spec.Com.ImageUpdateMode = v1beta1.ImageUpdateModeRollingUpgrade
+	mc.Generation = mc.Status.ObservedGeneration + 1
+	mc.Spec.Com.Image = "milvus:custom"
+	mc.Spec.Com.Version = "2.6.25"
+	mc.Spec.Com.Standalone.PodLabels = map[string]string{"rollout": "1"}
+	updater = newMilvusDeploymentUpdater(*mc, env.Reconciler.Scheme, MilvusStandalone)
+	updatePodTemplate(updater, template, map[string]string{}, false)
+	require.Equal(t, "milvus:v2.4.23", template.Spec.Containers[0].Image)
+	assert.Contains(t, template.Spec.Containers[0].Env, corev1.EnvVar{Name: layeredConfigEnv, Value: "false"})
+}
+
+func TestLayeredConfigWaitsForRollout(t *testing.T) {
+	for _, tc := range []struct {
+		name, version, previous, want string
+		crEnv                         string
+	}{
+		{"missing on supported image", "2.6.25", "", "true", ""},
+		{"missing on legacy image", "2.4.23", "", "false", ""},
+		{"previously disabled", "2.6.25", "false", "true", ""},
+		{"previously enabled", "2.4.23", "true", "false", ""},
+		{"conflicting CR env", "2.6.25", "true", "true", "false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newTestEnv(t)
+			defer env.checkMocks()
+			mc := env.Inst.DeepCopy()
+			mc.Spec.Com.Image = "milvus:v" + tc.version
+			mc.Spec.Com.Version = tc.version
+			mc.Spec.Com.UpdateToolImage = false
+			mc.Spec.Com.ToolImage = "tools:new"
+			if tc.crEnv != "" {
+				mc.Spec.Com.Env = append(mc.Spec.Com.Env, corev1.EnvVar{Name: layeredConfigEnv, Value: tc.crEnv})
+			}
+			template := &corev1.PodTemplateSpec{}
+			render := func(force bool) {
+				updater := newMilvusDeploymentUpdater(*mc, env.Reconciler.Scheme, MilvusStandalone)
+				updatePodTemplate(updater, template, map[string]string{}, force)
+			}
+			render(true)
+			flag := corev1.EnvVar{Name: layeredConfigEnv, Value: tc.want}
+			require.Contains(t, template.Spec.Containers[0].Env, flag)
+
+			// An older operator may have omitted the flag or chosen a different mode.
+			container := &template.Spec.Containers[0]
+			idx := slices.IndexFunc(container.Env, func(e corev1.EnvVar) bool { return e.Name == layeredConfigEnv })
+			if tc.previous == "" {
+				container.Env = slices.Delete(container.Env, idx, idx+1)
+			} else {
+				container.Env[idx].Value = tc.previous
+			}
+			template.Spec.InitContainers[0].Image = "tools:old"
+			before := template.DeepCopy()
+			render(false)
+			require.Equal(t, before, template, "operator upgrade alone must not change the pod template")
+
+			mc.Spec.Com.Standalone.PodLabels = map[string]string{"rollout": "1"}
+			render(false)
+			assert.Contains(t, template.Spec.Containers[0].Env, flag)
+			assert.Equal(t, "tools:new", template.Spec.InitContainers[0].Image)
+			rolled := template.DeepCopy()
+			render(false)
+			assert.Equal(t, rolled, template, "the next reconcile must not trigger a second rollout")
+		})
+	}
 }
 
 func TestStorageChartCompatibility(t *testing.T) {
