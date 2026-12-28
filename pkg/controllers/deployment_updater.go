@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -211,6 +212,10 @@ func renderPodTemplate(updater deploymentUpdater, template, currentTemplate *cor
 	injectKafkaSecretsIntoTemplate(template, currentTemplate, mc, updater.GetComponent().Name, updater.GetMergedComponentSpec())
 	updateSidecars(template, updater)
 	updateNetworkSettings(template, updater)
+	if currentTemplate.Spec.HostNetwork && template.Spec.HostNetwork {
+		preserveDefaultHostPorts(template.Spec.Containers, currentTemplate.Spec.Containers)
+		preserveDefaultHostPorts(template.Spec.InitContainers, currentTemplate.Spec.InitContainers)
+	}
 
 	if updater.GetMilvus().Spec.Com.RunAsNonRoot {
 		// Keep the previous default on existing workloads. Adding an FSGroup
@@ -242,6 +247,27 @@ func renderPodTemplate(updater deploymentUpdater, template, currentTemplate *cor
 	// some defaults change will cause rolling update
 	// so we only perform when rolling update or when caller explicitly ask for it
 	updateSomeFieldsOnlyWhenRolling(template, updater)
+}
+
+// Older API servers default hostPort to containerPort on host-network
+// workload templates. Preserve that default only where it was observed.
+func preserveDefaultHostPorts(desired, current []corev1.Container) {
+	for i := range desired {
+		idx := GetContainerIndex(current, desired[i].Name)
+		if idx < 0 {
+			continue
+		}
+		for j, port := range desired[i].Ports {
+			if port.HostPort != 0 {
+				continue
+			}
+			// Match the full port definition, including protocol and host IP.
+			port.HostPort = port.ContainerPort
+			if slices.Contains(current[idx].Ports, port) {
+				desired[i].Ports[j].HostPort = port.HostPort
+			}
+		}
+	}
 }
 
 func updateNetworkSettings(template *corev1.PodTemplateSpec, updater deploymentUpdater) {
