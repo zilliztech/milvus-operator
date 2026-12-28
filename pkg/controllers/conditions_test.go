@@ -292,6 +292,21 @@ func TestGetMilvusEndpoint(t *testing.T) {
 		WithObjects(svc).Build()
 	assert.Equal(t, "1.1.1.1:10086", GetMilvusEndpoint(ctx, logger, fakeClient, info))
 
+	// loadbalancer with a hostname and no ip
+	svc.Status.LoadBalancer.Ingress = []corev1.LoadBalancerIngress{
+		{Hostname: "lb.example.com"},
+	}
+	fakeClient = fake.NewClientBuilder().
+		WithObjects(svc).Build()
+	assert.Equal(t, "lb.example.com:10086", GetMilvusEndpoint(ctx, logger, fakeClient, info))
+
+	// loadbalancer with an ipv6 address
+	svc.Status.LoadBalancer.Ingress = []corev1.LoadBalancerIngress{
+		{IP: "2001:db8::1"},
+	}
+	fakeClient = fake.NewClientBuilder().
+		WithObjects(svc).Build()
+	assert.Equal(t, "[2001:db8::1]:10086", GetMilvusEndpoint(ctx, logger, fakeClient, info))
 }
 
 func TestCheckMinIOFailed(t *testing.T) {

@@ -1,10 +1,13 @@
 package controllers
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -338,7 +341,10 @@ func GetMilvusEndpoint(ctx context.Context, logger logr.Logger, client client.Cl
 		if len(proxy.Status.LoadBalancer.Ingress) < 1 {
 			return ""
 		}
-		return fmt.Sprintf("%s:%d", proxy.Status.LoadBalancer.Ingress[0].IP, info.Port)
+		// Some load balancers, like those of AWS, report a hostname and no IP.
+		ingress := proxy.Status.LoadBalancer.Ingress[0]
+		host := cmp.Or(ingress.IP, ingress.Hostname)
+		return net.JoinHostPort(host, strconv.Itoa(int(info.Port)))
 	}
 
 	if info.ServiceType == corev1.ServiceTypeClusterIP {

@@ -68,6 +68,24 @@ func TestMilvusStatusSyncer_UpdateIngressStatus(t *testing.T) {
 	})
 }
 
+func TestMilvusStatusSyncer_GetMilvusEndpoint(t *testing.T) {
+	for _, mode := range []v1beta1.MilvusMode{v1beta1.MilvusModeStandalone, v1beta1.MilvusModeCluster} {
+		t.Run(string(mode), func(t *testing.T) {
+			mc := v1beta1.Milvus{}
+			mc.Namespace = "ns"
+			mc.Name = "mc"
+			mc.Spec.Mode = mode
+			mc.Default()
+			mc.Spec.GetServiceComponent().ServiceType = corev1.ServiceTypeClusterIP
+			s := &MilvusStatusSyncer{}
+			assert.Equal(t, "mc-milvus.ns:19530", s.GetMilvusEndpoint(context.Background(), mc))
+
+			mc.Spec.GetServiceComponent().Port = 19531
+			assert.Equal(t, "mc-milvus.ns:19531", s.GetMilvusEndpoint(context.Background(), mc))
+		})
+	}
+}
+
 func init() {
 	util.DefaultMaxRetry = 1
 	util.DefaultBackOffInterval = 0
