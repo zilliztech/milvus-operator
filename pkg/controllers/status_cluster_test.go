@@ -66,6 +66,12 @@ func TestMilvusStatusSyncer_UpdateIngressStatus(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, "host1", milvus.Status.IngressStatus.LoadBalancer.Ingress[0].Hostname)
 	})
+	t.Run("ingress removed, status cleared", func(t *testing.T) {
+		milvus.Spec.Com.Standalone.Ingress = nil
+		err := s.UpdateIngressStatus(ctx, &milvus)
+		assert.NoError(t, err)
+		assert.Empty(t, milvus.Status.IngressStatus)
+	})
 }
 
 func TestMilvusStatusSyncer_GetMilvusEndpoint(t *testing.T) {
