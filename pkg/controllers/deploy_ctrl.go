@@ -343,8 +343,7 @@ func (c *DeployControllerBizImpl) HandleRolling(ctx context.Context, mc v1beta1.
 	podTemplate, names := c.renderCurrentTemplate(ctx, mc, currentDeploy, false)
 
 	if c.util.ShouldRollback(ctx, currentDeploy, lastDeploy, podTemplate) {
-		currentDeploy = lastDeploy
-		return c.util.PrepareNewRollout(ctx, mc, currentDeploy, podTemplate)
+		return c.util.PrepareNewRollout(ctx, mc, lastDeploy, &lastDeploy.Spec.Template)
 	}
 
 	lastRolloutFinished, err := c.util.LastRolloutFinished(ctx, mc, currentDeploy, lastDeploy)
