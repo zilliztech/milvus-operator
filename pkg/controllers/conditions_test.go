@@ -14,7 +14,9 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	fake "sigs.k8s.io/controller-runtime/pkg/client/fake"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -251,62 +253,52 @@ func TestGetEtcdCondition(t *testing.T) {
 }
 
 func TestGetMilvusEndpoint(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	defer ctrl.Finish()
-	fakeClient := fake.NewClientBuilder().Build()
-	ctx := context.TODO()
+	ctx := context.Background()
 	logger := logf.Log.WithName("test")
+	key := NamespacedName("ns", "name")
+	fakeClient := fake.NewClientBuilder().Build()
+	assert.Empty(t, GetMilvusEndpoint(ctx, logger, fakeClient, key), "Service has not been created")
 
-	// nodePort empty return
-	info := MilvusEndpointInfo{
-		Namespace:   "ns",
-		Name:        "name",
-		ServiceType: corev1.ServiceTypeNodePort,
-		Port:        10086,
+	for _, tc := range []struct {
+		name        string
+		serviceType corev1.ServiceType
+		ingress     []corev1.LoadBalancerIngress
+		want        string
+	}{
+		{name: "NodePort", serviceType: corev1.ServiceTypeNodePort},
+		{name: "ClusterIP", serviceType: corev1.ServiceTypeClusterIP, want: "name-milvus.ns:10086"},
+		{name: "LoadBalancer pending", serviceType: corev1.ServiceTypeLoadBalancer},
+		{name: "LoadBalancer without address", serviceType: corev1.ServiceTypeLoadBalancer, ingress: []corev1.LoadBalancerIngress{{}}},
+		{name: "LoadBalancer IPv4", serviceType: corev1.ServiceTypeLoadBalancer, ingress: []corev1.LoadBalancerIngress{{IP: "1.1.1.1"}}, want: "1.1.1.1:10086"},
+		{name: "LoadBalancer hostname", serviceType: corev1.ServiceTypeLoadBalancer, ingress: []corev1.LoadBalancerIngress{{Hostname: "lb.example.com"}}, want: "lb.example.com:10086"},
+		{name: "LoadBalancer IPv6", serviceType: corev1.ServiceTypeLoadBalancer, ingress: []corev1.LoadBalancerIngress{{IP: "2001:db8::1"}}, want: "[2001:db8::1]:10086"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{Name: "name-milvus", Namespace: "ns"},
+				Spec: corev1.ServiceSpec{
+					Type: tc.serviceType,
+					Ports: []corev1.ServicePort{
+						{Name: MetricPortName, Port: MetricPort},
+						{Name: MilvusName, Port: 10086, TargetPort: intstr.FromInt32(19530)},
+					},
+				},
+				Status: corev1.ServiceStatus{LoadBalancer: corev1.LoadBalancerStatus{Ingress: tc.ingress}},
+			}
+			client := fake.NewClientBuilder().WithObjects(svc).Build()
+			assert.Equal(t, tc.want, GetMilvusEndpoint(ctx, logger, client, key))
+		})
 	}
-	assert.Empty(t, GetMilvusEndpoint(ctx, logger, fakeClient, info))
 
-	// clusterIP
-	info.ServiceType = corev1.ServiceTypeClusterIP
-	assert.Equal(t, "name-milvus.ns:10086", GetMilvusEndpoint(ctx, logger, fakeClient, info))
-
-	// query loadbalancer failed
-	info.ServiceType = corev1.ServiceTypeLoadBalancer
-	assert.Empty(t, GetMilvusEndpoint(ctx, logger, fakeClient, info))
-
-	// svc loadbalancer not created, empty
-	info.ServiceType = corev1.ServiceTypeLoadBalancer
-	svc := &corev1.Service{}
-	svc.Name = "name-milvus"
-	svc.Namespace = "ns"
-	fakeClient = fake.NewClientBuilder().
-		WithObjects(svc).Build()
-	assert.Empty(t, GetMilvusEndpoint(ctx, logger, fakeClient, info))
-
-	// loadbalancer
-	info.ServiceType = corev1.ServiceTypeLoadBalancer
-	svc.Status.LoadBalancer.Ingress = []corev1.LoadBalancerIngress{
-		{IP: "1.1.1.1"},
+	svc := &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{Name: "name-milvus", Namespace: "ns"},
+		Spec: corev1.ServiceSpec{
+			Type:  corev1.ServiceTypeClusterIP,
+			Ports: []corev1.ServicePort{{Name: MetricPortName, Port: MetricPort}},
+		},
 	}
-	fakeClient = fake.NewClientBuilder().
-		WithObjects(svc).Build()
-	assert.Equal(t, "1.1.1.1:10086", GetMilvusEndpoint(ctx, logger, fakeClient, info))
-
-	// loadbalancer with a hostname and no ip
-	svc.Status.LoadBalancer.Ingress = []corev1.LoadBalancerIngress{
-		{Hostname: "lb.example.com"},
-	}
-	fakeClient = fake.NewClientBuilder().
-		WithObjects(svc).Build()
-	assert.Equal(t, "lb.example.com:10086", GetMilvusEndpoint(ctx, logger, fakeClient, info))
-
-	// loadbalancer with an ipv6 address
-	svc.Status.LoadBalancer.Ingress = []corev1.LoadBalancerIngress{
-		{IP: "2001:db8::1"},
-	}
-	fakeClient = fake.NewClientBuilder().
-		WithObjects(svc).Build()
-	assert.Equal(t, "[2001:db8::1]:10086", GetMilvusEndpoint(ctx, logger, fakeClient, info))
+	fakeClient = fake.NewClientBuilder().WithObjects(svc).Build()
+	assert.Empty(t, GetMilvusEndpoint(ctx, logger, fakeClient, key), "Service has no gRPC port")
 }
 
 func TestCheckMinIOFailed(t *testing.T) {
