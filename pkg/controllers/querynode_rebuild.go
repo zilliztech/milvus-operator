@@ -20,9 +20,8 @@ const (
 	defaultQueryNodeRebuildGraceSeconds   = 60
 )
 
-// QueryNode storage changes, workload conversion and retired-group cleanup
-// share a default termination limit, with an optional annotation override.
-// This does not change process configuration or normal rolling updates.
+// Operator-controlled QueryNode replacements share a termination limit.
+// This does not change the process configuration or Pod template grace.
 func queryNodeRebuildGracePeriod(mc v1beta1.Milvus, component MilvusComponent) (*int64, error) {
 	if !component.Is(QueryNode) {
 		return nil, nil
