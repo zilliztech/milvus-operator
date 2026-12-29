@@ -239,6 +239,14 @@ func (r *MilvusReconciler) reconcileSequentialStorage(ctx context.Context, mc v1
 	if changed {
 		return nil, pkgerr.New("sequential storage migration paused: replacement claim templates changed")
 	}
+	// The replacement was created with the locked spec's image. Normal rendering
+	// can retain a drifted image while waiting for upgrade dependencies.
+	containers := sts.Spec.Template.Spec.Containers
+	idx := GetContainerIndex(containers, component.Name)
+	desiredImage := newMilvusDeploymentUpdater(mc, r.Scheme, component).GetMergedComponentSpec().Image
+	if idx < 0 || containers[idx].Image != desiredImage {
+		return nil, pkgerr.New("sequential storage migration paused: replacement Pod image changed")
+	}
 	expected := sts.DeepCopy()
 	if err := r.updateStatefulSet(ctx, mc, expected, component); err != nil {
 		return nil, err

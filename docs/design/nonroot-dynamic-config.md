@@ -48,9 +48,11 @@ its restart-based delivery: `updateConfigMapOnly` remains unchanged here.
 - Select the startup mode using the component's actual retained image during a
   rolling upgrade, not an image that has not yet been applied. Explicit component
   `version` supports custom tags and digests. Unknown versions keep legacy merge.
-- On the first transition to the layered path, refresh the tools init container
-  even when `updateToolImage` is false. Explicitly pinned `toolImage` must contain
-  this startup script; the operator cannot upgrade a deliberately pinned image.
+- Set `MILVUS_OPERATOR_LAYERED_CONFIG` together with the tools init container
+  when creating a component, rendering a zero-replica component, or applying
+  another Pod template change. Running components keep their current startup
+  mode until then, so the flag alone never triggers a rollout on operator upgrade.
+  An explicitly pinned `toolImage` must provide a compatible startup script.
 - Keep `iam-verify`: it reads `/milvus/configs/operator/user.yaml` directly.
 - Keep the separate startup merge for `hook.yaml` in a writable copy, along with
   the `hook_updates.yaml` symlink. This does not promise new hook hot-reload
