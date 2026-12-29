@@ -475,10 +475,11 @@ func TestDeployControllerBizImpl_HandleRolling(t *testing.T) {
 	})
 
 	t.Run("roll back & requeue", func(t *testing.T) {
-		mockUtil.EXPECT().GetDeploys(ctx, mc).Return(&deploy, nil, nil)
-		mockUtil.EXPECT().RenderPodTemplateWithoutGroupID(gomock.Any(), mc, gomock.Any(), QueryNode, false).Return(nil)
-		mockUtil.EXPECT().ShouldRollback(ctx, &deploy, nil, nil).Return(true)
-		mockUtil.EXPECT().PrepareNewRollout(ctx, mc, nil, nil).Return(ErrRequeue)
+		candidate := &corev1.PodTemplateSpec{Spec: corev1.PodSpec{HostNetwork: true}}
+		mockUtil.EXPECT().GetDeploys(ctx, mc).Return(&deploy, &deploy2, nil)
+		mockUtil.EXPECT().RenderPodTemplateWithoutGroupID(gomock.Any(), mc, gomock.Any(), QueryNode, false).Return(candidate)
+		mockUtil.EXPECT().ShouldRollback(ctx, &deploy, &deploy2, candidate).Return(true)
+		mockUtil.EXPECT().PrepareNewRollout(ctx, mc, &deploy2, &deploy2.Spec.Template).Return(ErrRequeue)
 		err := bizImpl.HandleRolling(ctx, mc)
 		assert.Error(t, err)
 		assert.True(t, errors.Is(err, ErrRequeue))

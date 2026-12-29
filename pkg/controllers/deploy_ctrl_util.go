@@ -240,10 +240,10 @@ func (c *DeployControllerBizUtilImpl) ShouldRollback(ctx context.Context, curren
 	if lastDeploy == nil {
 		return false
 	}
-	if c.isPodTemplateEqual(currentDeploy, podTemplate) {
+	if c.isPodTemplateEqual(currentDeploy, podTemplate, false) {
 		return false
 	}
-	return c.isPodTemplateEqual(lastDeploy, podTemplate)
+	return c.isPodTemplateEqual(lastDeploy, podTemplate, true)
 }
 
 func (c *DeployControllerBizUtilImpl) LastRolloutFinished(ctx context.Context, mc v1beta1.Milvus, currentDeployment, lastDeployment *appsv1.Deployment) (bool, error) {
@@ -296,15 +296,24 @@ func (c *DeployControllerBizUtilImpl) LastRolloutFinished(ctx context.Context, m
 }
 
 func (c *DeployControllerBizUtilImpl) IsPodTemplateChanged(ctx context.Context, currentDeployment *appsv1.Deployment, podTemplate *corev1.PodTemplateSpec) bool {
-	return !c.isPodTemplateEqual(currentDeployment, podTemplate)
+	return !c.isPodTemplateEqual(currentDeployment, podTemplate, false)
 }
 
-func (c *DeployControllerBizUtilImpl) isPodTemplateEqual(currentDeployment *appsv1.Deployment, podTemplate *corev1.PodTemplateSpec) bool {
+func (c *DeployControllerBizUtilImpl) isPodTemplateEqual(currentDeployment *appsv1.Deployment, podTemplate *corev1.PodTemplateSpec, normalizeHostPorts bool) bool {
 	labelHelper := v1beta1.Labels()
 	currentTemplateCopy := currentDeployment.Spec.Template.DeepCopy()
 	podTemplateCopy := podTemplate.DeepCopy()
 	labelHelper.SetGroupIDStr(c.component.Name, currentTemplateCopy.Labels, "")
 	labelHelper.SetGroupIDStr(c.component.Name, podTemplateCopy.Labels, "")
+	if normalizeHostPorts && currentTemplateCopy.Spec.HostNetwork && podTemplateCopy.Spec.HostNetwork {
+		// Rollback compares templates from separate Deployments. They can
+		// record the same effective host port with different defaulting.
+		old, desired := &currentTemplateCopy.Spec, &podTemplateCopy.Spec
+		preserveDefaultHostPorts(old.Containers, desired.Containers)
+		preserveDefaultHostPorts(desired.Containers, old.Containers)
+		preserveDefaultHostPorts(old.InitContainers, desired.InitContainers)
+		preserveDefaultHostPorts(desired.InitContainers, old.InitContainers)
+	}
 	return IsEqual(currentTemplateCopy, podTemplateCopy)
 }
 
