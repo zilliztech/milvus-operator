@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -321,37 +322,36 @@ func newErrMsgStreamCondResult(reason, message string) v1beta1.MilvusCondition {
 	}
 }
 
-// MilvusEndpointInfo info for calculate the endpoint
-type MilvusEndpointInfo struct {
-	Namespace   string
-	Name        string
-	ServiceType corev1.ServiceType
-	Port        int32
-}
-
-func GetMilvusEndpoint(ctx context.Context, logger logr.Logger, client client.Client, info MilvusEndpointInfo) string {
-	if info.ServiceType == corev1.ServiceTypeLoadBalancer {
-		proxy := &corev1.Service{}
-		key := NamespacedName(info.Namespace, GetServiceInstanceName(info.Name))
-		if err := client.Get(ctx, key, proxy); err != nil {
+func GetMilvusEndpoint(ctx context.Context, logger logr.Logger, kubeClient client.Client, milvusKey client.ObjectKey) string {
+	service := &corev1.Service{}
+	key := NamespacedName(milvusKey.Namespace, GetServiceInstanceName(milvusKey.Name))
+	if err := kubeClient.Get(ctx, key, service); err != nil {
+		if !k8sErrors.IsNotFound(err) {
 			logger.Error(err, "Get Milvus endpoint error")
-			return ""
 		}
-
-		if len(proxy.Status.LoadBalancer.Ingress) < 1 {
-			return ""
-		}
-		// Some load balancers, like those of AWS, report a hostname and no IP.
-		ingress := proxy.Status.LoadBalancer.Ingress[0]
-		host := cmp.Or(ingress.IP, ingress.Hostname)
-		return net.JoinHostPort(host, strconv.Itoa(int(info.Port)))
+		return ""
+	}
+	portIdx := slices.IndexFunc(service.Spec.Ports, func(port corev1.ServicePort) bool {
+		return port.Name == MilvusName
+	})
+	if portIdx < 0 {
+		return ""
 	}
 
-	if info.ServiceType == corev1.ServiceTypeClusterIP {
-		return fmt.Sprintf("%s-milvus.%s:%d", info.Name, info.Namespace, info.Port)
+	var host string
+	switch service.Spec.Type {
+	case corev1.ServiceTypeLoadBalancer:
+		if len(service.Status.LoadBalancer.Ingress) > 0 {
+			ingress := service.Status.LoadBalancer.Ingress[0]
+			host = cmp.Or(ingress.IP, ingress.Hostname)
+		}
+	case corev1.ServiceTypeClusterIP:
+		host = service.Name + "." + service.Namespace
 	}
-
-	return ""
+	if host == "" {
+		return ""
+	}
+	return net.JoinHostPort(host, strconv.Itoa(int(service.Spec.Ports[portIdx].Port)))
 }
 
 func makeComponentDeploymentMap(mc v1beta1.Milvus, deploys []appsv1.Deployment) map[string]*appsv1.Deployment {

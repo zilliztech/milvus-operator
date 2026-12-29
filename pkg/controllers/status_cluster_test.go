@@ -8,14 +8,17 @@ import (
 
 	"github.com/prashantv/gostub"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkv1 "k8s.io/api/networking/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	runtimectrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/zilliztech/milvus-operator/apis/milvus.io/v1beta1"
@@ -69,19 +72,41 @@ func TestMilvusStatusSyncer_UpdateIngressStatus(t *testing.T) {
 }
 
 func TestMilvusStatusSyncer_GetMilvusEndpoint(t *testing.T) {
-	for _, mode := range []v1beta1.MilvusMode{v1beta1.MilvusModeStandalone, v1beta1.MilvusModeCluster} {
-		t.Run(string(mode), func(t *testing.T) {
-			mc := v1beta1.Milvus{}
-			mc.Namespace = "ns"
-			mc.Name = "mc"
-			mc.Spec.Mode = mode
+	for _, tc := range []struct {
+		mode        v1beta1.MilvusMode
+		serviceType corev1.ServiceType
+		host        string
+	}{
+		{v1beta1.MilvusModeStandalone, corev1.ServiceTypeLoadBalancer, "lb.example.com"},
+		{v1beta1.MilvusModeCluster, corev1.ServiceTypeClusterIP, "mc-milvus.ns"},
+	} {
+		t.Run(string(tc.mode), func(t *testing.T) {
+			ctx := context.Background()
+			mc := v1beta1.Milvus{ObjectMeta: metav1.ObjectMeta{Name: "mc", Namespace: "ns"}}
+			mc.Spec.Mode = tc.mode
 			mc.Default()
-			mc.Spec.GetServiceComponent().ServiceType = corev1.ServiceTypeClusterIP
-			s := &MilvusStatusSyncer{}
-			assert.Equal(t, "mc-milvus.ns:19530", s.GetMilvusEndpoint(context.Background(), mc))
+			component := mc.Spec.GetServiceComponent()
+			component.ServiceType = tc.serviceType
+			component.Port = 19531
+			service := &corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{Name: "mc-milvus", Namespace: "ns"},
+				Spec: corev1.ServiceSpec{
+					Type:  tc.serviceType,
+					Ports: []corev1.ServicePort{{Name: MilvusName, Port: 19530}},
+				},
+				Status: corev1.ServiceStatus{
+					LoadBalancer: corev1.LoadBalancerStatus{
+						Ingress: []corev1.LoadBalancerIngress{{Hostname: "lb.example.com"}},
+					},
+				},
+			}
+			kubeClient := fake.NewClientBuilder().WithObjects(service).Build()
+			syncer := &MilvusStatusSyncer{Client: kubeClient}
+			assert.Equal(t, tc.host+":19530", syncer.GetMilvusEndpoint(ctx, mc), "publish the applied Service port before reconciliation")
 
-			mc.Spec.GetServiceComponent().Port = 19531
-			assert.Equal(t, "mc-milvus.ns:19531", s.GetMilvusEndpoint(context.Background(), mc))
+			service.Spec.Ports[0].Port = 19531
+			require.NoError(t, kubeClient.Update(ctx, service))
+			assert.Equal(t, tc.host+":19531", syncer.GetMilvusEndpoint(ctx, mc))
 		})
 	}
 }
@@ -339,6 +364,8 @@ func TestStatusSyncer_UpdateStatusRoutine(t *testing.T) {
 
 	t.Run("update status healthy to unhealthy success", func(t *testing.T) {
 		defer ctrl.Finish()
+		mockCli.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.AssignableToTypeOf(&corev1.Service{})).
+			Return(kerrors.NewNotFound(schema.GroupResource{Resource: "services"}, GetServiceInstanceName(m.Name)))
 		mockDeployStatusUpdater.EXPECT().Update(gomock.Any(), gomock.Any()).Return(nil)
 		mockRunner.EXPECT().RunWithResult(gomock.Len(3), gomock.Any(), gomock.Any()).
 			Return([]Result{
