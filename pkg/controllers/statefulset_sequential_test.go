@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -318,6 +319,45 @@ func TestSequentialStorageFailurePreservesOtherPods(t *testing.T) {
 				require.NoError(t, r.Get(ctx, NamespacedName(mc.Namespace, fmt.Sprintf("%s-%d", old.Name, i)), pod))
 				require.Nil(t, pod.DeletionTimestamp)
 			}
+		})
+	}
+}
+
+func TestSequentialStorageRejectsStartupModeDrift(t *testing.T) {
+	for _, drift := range []string{"disabled", "missing"} {
+		t.Run(drift, func(t *testing.T) {
+			r, mc, component, old := sequentialFixture(t, true, false)
+			ctx := context.Background()
+			mc.Spec.Com.Image = "milvusdb/milvus:v2.6.23"
+			mc.Spec.Com.Version = "2.6.23"
+			require.NoError(t, r.Update(ctx, mc))
+			for i := 0; i < 3; i++ { // lock, journal, orphan
+				require.ErrorIs(t, sequentialStep(t, r, mc, component), ErrRequeue)
+			}
+			replacement := sequentialAdopt(t, r, mc, component, old)
+			idx := GetContainerIndex(replacement.Spec.Template.Spec.Containers, component.Name)
+			require.NotEqual(t, -1, idx)
+			main := &replacement.Spec.Template.Spec.Containers[idx]
+			flag := corev1.EnvVar{Name: layeredConfigEnv, Value: "true"}
+			flagIdx := slices.IndexFunc(main.Env, func(env corev1.EnvVar) bool {
+				return env.Name == layeredConfigEnv
+			})
+			require.NotEqual(t, -1, flagIdx)
+			require.Equal(t, flag, main.Env[flagIdx])
+			if drift == "disabled" {
+				main.Env[flagIdx].Value = "false"
+			} else {
+				main.Env = slices.Delete(main.Env, flagIdx, flagIdx+1)
+			}
+			require.NoError(t, r.Update(ctx, replacement))
+
+			err := sequentialStep(t, r, mc, component)
+			for i := 0; i < 3; i++ {
+				pod := &corev1.Pod{}
+				require.NoError(t, r.Get(ctx, NamespacedName(mc.Namespace, fmt.Sprintf("%s-%d", old.Name, i)), pod))
+				require.Nil(t, pod.DeletionTimestamp, "startup mode drift must preserve original Pod %d", i)
+			}
+			require.ErrorContains(t, err, "replacement Pod template changed")
 		})
 	}
 }

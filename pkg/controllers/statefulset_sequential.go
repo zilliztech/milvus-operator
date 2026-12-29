@@ -243,14 +243,17 @@ func (r *MilvusReconciler) reconcileSequentialStorage(ctx context.Context, mc v1
 	// can retain a drifted image while waiting for upgrade dependencies.
 	containers := sts.Spec.Template.Spec.Containers
 	idx := GetContainerIndex(containers, component.Name)
-	desiredImage := newMilvusDeploymentUpdater(mc, r.Scheme, component).GetMergedComponentSpec().Image
-	if idx < 0 || containers[idx].Image != desiredImage {
+	desired := newMilvusDeploymentUpdater(mc, r.Scheme, component).GetMergedComponentSpec()
+	if idx < 0 || containers[idx].Image != desired.Image {
 		return nil, pkgerr.New("sequential storage migration paused: replacement Pod image changed")
 	}
 	expected := sts.DeepCopy()
 	if err := r.updateStatefulSet(ctx, mc, expected, component); err != nil {
 		return nil, err
 	}
+	// The replacement is about to recreate Pods, so validate the startup
+	// mode even if ordinary reconciliation would preserve the stored value.
+	updateLayeredConfig(&expected.Spec.Template.Spec.Containers[idx], desired)
 	state.removeMounts(expected)
 	if !IsEqual(sts.Spec.Template, expected.Spec.Template) {
 		return nil, pkgerr.New("sequential storage migration paused: replacement Pod template changed")
