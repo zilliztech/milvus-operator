@@ -378,11 +378,15 @@ func getIngressStatus(ctx context.Context, client client.Client, key client.Obje
 }
 
 func (r *MilvusStatusSyncer) GetMilvusEndpoint(ctx context.Context, mc v1beta1.Milvus) string {
+	component := MilvusStandalone
+	if mc.Spec.Mode == v1beta1.MilvusModeCluster {
+		component = Proxy
+	}
 	info := MilvusEndpointInfo{
 		Namespace:   mc.Namespace,
 		Name:        mc.Name,
-		ServiceType: mc.Spec.GetServiceComponent().ServiceType,
-		Port:        MilvusPort,
+		ServiceType: component.GetServiceType(mc.Spec),
+		Port:        component.GetComponentPort(mc.Spec),
 	}
 	return GetMilvusEndpoint(ctx, r.logger, r.Client, info)
 }
