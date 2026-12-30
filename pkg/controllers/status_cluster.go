@@ -353,6 +353,7 @@ func (r *MilvusStatusSyncer) handleTerminatingPods(ctx context.Context, mc *v1be
 func (r *MilvusStatusSyncer) UpdateIngressStatus(ctx context.Context, mc *v1beta1.Milvus) error {
 	ingress := mc.Spec.GetServiceComponent().Ingress
 	if ingress == nil {
+		mc.Status.IngressStatus = networkv1.IngressStatus{}
 		return nil
 	}
 	key := client.ObjectKeyFromObject(mc)

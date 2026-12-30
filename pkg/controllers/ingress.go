@@ -17,9 +17,26 @@ import (
 func (r *MilvusReconciler) ReconcileIngress(ctx context.Context, mc v1beta1.Milvus) error {
 	ingress := mc.Spec.GetServiceComponent().Ingress
 	if ingress == nil {
-		return nil
+		return r.deleteIngressIfExists(ctx, mc)
 	}
 	return reconcileIngress(ctx, r.logger, r.Client, r.Scheme, &mc, *ingress)
+}
+
+// deleteIngressIfExists deletes the Ingress if it exists and is controlled by this Milvus instance.
+// An Ingress that users created themselves under the same name is left untouched.
+func (r *MilvusReconciler) deleteIngressIfExists(ctx context.Context, mc v1beta1.Milvus) error {
+	ingress := &networkingv1.Ingress{}
+	err := r.Get(ctx, NamespacedName(mc.Namespace, mc.Name+"-milvus"), ingress)
+	if err != nil {
+		return errors.Wrap(client.IgnoreNotFound(err), "failed to get ingress")
+	}
+	if !metav1.IsControlledBy(ingress, &mc) {
+		return nil
+	}
+
+	r.logger.Info("Delete Ingress", "name", ingress.Name, "namespace", ingress.Namespace)
+	err = r.Delete(ctx, ingress)
+	return errors.Wrap(client.IgnoreNotFound(err), "failed to delete ingress")
 }
 
 func reconcileIngress(ctx context.Context, logger logr.Logger,

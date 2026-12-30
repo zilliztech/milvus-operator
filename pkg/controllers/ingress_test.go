@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -10,6 +11,9 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/zilliztech/milvus-operator/apis/milvus.io/v1beta1"
 )
@@ -39,9 +43,61 @@ func TestMilvusClusterReconciler_ReconcileIngress(t *testing.T) {
 
 	mc.Spec.Mode = v1beta1.MilvusModeCluster
 	mc.Default()
+	mc.UID = "milvus-uid"
+	key := client.ObjectKey{Namespace: "ns", Name: "mc-milvus"}
+	getIngressOwnedBy := func(uid types.UID) {
+		mockClient.EXPECT().Get(gomock.Any(), key, gomock.Any()).Do(
+			func(_ context.Context, key client.ObjectKey, obj client.Object, _ ...client.GetOption) {
+				obj.SetNamespace(key.Namespace)
+				obj.SetName(key.Name)
+				obj.SetOwnerReferences([]metav1.OwnerReference{{UID: uid, Controller: ptr.To(true)}})
+			}).Return(nil)
+	}
+	expectDelete := func(err error) {
+		mockClient.EXPECT().Delete(gomock.Any(), gomock.Any()).Do(
+			func(_ context.Context, obj client.Object, _ ...client.DeleteOption) {
+				assert.IsType(t, &networkingv1.Ingress{}, obj)
+				assert.Equal(t, key, client.ObjectKeyFromObject(obj))
+			}).Return(err)
+	}
+	notFound := kerrors.NewNotFound(networkingv1.Resource("ingress"), key.Name)
 	t.Run("disabled", func(t *testing.T) {
-		err := r.ReconcileIngress(ctx, mc)
-		assert.NoError(t, err)
+		defer env.checkMocks()
+		mockClient.EXPECT().Get(gomock.Any(), key, gomock.Any()).Return(notFound)
+		assert.NoError(t, r.ReconcileIngress(ctx, mc))
+	})
+
+	t.Run("disabled, get failed", func(t *testing.T) {
+		defer env.checkMocks()
+		mockClient.EXPECT().Get(gomock.Any(), key, gomock.Any()).Return(mockErr)
+		assert.ErrorIs(t, r.ReconcileIngress(ctx, mc), mockErr)
+	})
+
+	t.Run("disabled, delete ingress", func(t *testing.T) {
+		defer env.checkMocks()
+		getIngressOwnedBy(mc.UID)
+		expectDelete(nil)
+		assert.NoError(t, r.ReconcileIngress(ctx, mc))
+	})
+
+	t.Run("disabled, ingress already gone", func(t *testing.T) {
+		defer env.checkMocks()
+		getIngressOwnedBy(mc.UID)
+		expectDelete(notFound)
+		assert.NoError(t, r.ReconcileIngress(ctx, mc))
+	})
+
+	t.Run("disabled, delete failed", func(t *testing.T) {
+		defer env.checkMocks()
+		getIngressOwnedBy(mc.UID)
+		expectDelete(mockErr)
+		assert.ErrorIs(t, r.ReconcileIngress(ctx, mc), mockErr)
+	})
+
+	t.Run("disabled, keep ingress of another owner", func(t *testing.T) {
+		defer env.checkMocks()
+		getIngressOwnedBy("another-uid")
+		assert.NoError(t, r.ReconcileIngress(ctx, mc))
 	})
 
 	mc.Spec.Com.Proxy.Ingress = &v1beta1.MilvusIngress{}
